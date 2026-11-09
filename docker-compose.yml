@@ -1,0 +1,28 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "3"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  replayer:
+    build:
+      context: .
+      dockerfile: replayer/Dockerfile
+    init: true
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      MQTT_HOST: mosquitto
+      REPLAY_START: ${REPLAY_START:-2021-01-01}
+      REPLAY_END: ${REPLAY_END:-2023-01-01}
+      REPLAY_SPEED: ${REPLAY_SPEED:-600}
+    volumes:
+      - ./data/processed:/app/data/processed:ro
