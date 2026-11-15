@@ -1,0 +1,102 @@
+"""Subscribe to the replayed streams, keep the state of the farm and store it in InfluxDB.
+
+Usage:
+    python -m twin.run [--speed 600] [--host localhost]
+
+Every option can also be set by environment variable, for Docker. --speed must match the replayer.
+"""
+import argparse
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import paho.mqtt.client as mqtt
+
+from preprocessing.config import TURBINES
+from twin.state import Farm
+from twin.storage import Storage
+
+READY_FILE = Path("/tmp/twin-ready")  # lets Docker start the replayer only after the twin has subscribed
+TOPIC = "kelmarsh/#"
+QOS = 1  # the replayer sends status events with QoS 1; this keeps that guarantee up to the twin
+
+
+class Twin:
+    def __init__(self, farm: Farm, storage: Storage, speed: float):
+        self.farm = farm
+        self.storage = storage
+        self.speed = speed
+        self.lock = threading.Lock()
+        self.last_arrival = time.monotonic()
+
+    def on_connect(self, client, userdata, flags, reason_code, properties):
+        if reason_code.is_failure:
+            print(f"Broker refused the connection: {reason_code}", flush=True)
+        else:
+            client.subscribe(TOPIC, qos=QOS)
+
+    def on_subscribe(self, client, userdata, mid, reason_codes, properties):
+        READY_FILE.touch()
+        print(f"Subscribed to {TOPIC}", flush=True)
+
+    def on_message(self, client, userdata, message):
+        try:
+            payload = json.loads(message.payload)
+            with self.lock:
+                self.last_arrival = time.monotonic()
+                records = self.farm.handle(payload)
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"Skipping bad message on {message.topic}: {error!r}", flush=True)
+            return
+        self.store(records)
+
+    def tick(self) -> None:
+        with self.lock:
+            records = self.farm.tick(time.monotonic() - self.last_arrival, self.speed)
+        self.store(records)
+
+    def store(self, records: list[dict]) -> None:
+        for record in records:
+            if record["measurement"] == "warnings":
+                print(f"WARNING WT{record['tags']['turbine']} {record['time']}: {record['fields']['message']}", flush=True)
+        self.storage.write(records)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--host", default=os.environ.get("MQTT_HOST", "localhost"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("MQTT_PORT", 1883)))
+    parser.add_argument("--speed", type=float, default=float(os.environ.get("REPLAY_SPEED", 600)))
+    parser.add_argument("--influx-url", default=os.environ.get("INFLUX_URL", "http://localhost:8086"))
+    parser.add_argument("--influx-token", default=os.environ.get("INFLUX_TOKEN", "kelmarsh-local-token"))
+    parser.add_argument("--influx-org", default=os.environ.get("INFLUX_ORG", "kelmarsh"))
+    parser.add_argument("--influx-bucket", default=os.environ.get("INFLUX_BUCKET", "kelmarsh"))
+    args = parser.parse_args()
+    if args.speed <= 0:
+        parser.error("--speed must be positive")
+
+    READY_FILE.unlink(missing_ok=True)
+    storage = Storage(args.influx_url, args.influx_token, args.influx_org, args.influx_bucket)
+    twin = Twin(Farm(TURBINES), storage, args.speed)
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="kelmarsh-twin")
+    client.on_connect = twin.on_connect
+    client.on_subscribe = twin.on_subscribe
+    client.on_message = twin.on_message
+    client.connect_async(args.host, args.port)
+    client.loop_start()
+    try:
+        while True:
+            time.sleep(1)
+            twin.tick()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        client.disconnect()
+        client.loop_stop()
+        storage.close()
+
+
+if __name__ == "__main__":
+    main()

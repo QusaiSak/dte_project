@@ -1,6 +1,6 @@
 # Kelmarsh Wind Farm Digital Twin
 
-Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer and the Mosquitto broker.
+Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, a first version of the twin, InfluxDB and a Grafana dashboard.
 
 ## Setup
 
@@ -33,6 +33,35 @@ docker compose up -d --wait mosquitto
 docker compose exec mosquitto mosquitto_sub -t 'kelmarsh/#' -v
 ```
 
+To replay again, start from an empty database, because the dashboard follows the newest timestamp stored:
+
+```bash
+docker compose down -v
+```
+
+## Dashboard
+
+Open <http://localhost:3000> while the stack runs; no login is needed.
+
+- The panels show the current state as text, power and state for the last 24 hours of replayed data, and the event and warning log.
+- The replayed data is old, so the charts move the latest data to "now". Their time axis is therefore wall-clock time; the **Data time** panel and the log show the real data time. InfluxDB stores the real timestamps.
+- When the replay ends, every turbine turns to "no data", because no more readings arrive.
+
+## Twin
+
+The twin subscribes to `kelmarsh/#` and writes four InfluxDB measurements, all with real data timestamps:
+
+| Measurement | Content | Written |
+|---|---|---|
+| `sensor` | In-range readings | Per reading |
+| `state` | `state`, `power`, number of stale signals | Per turbine per finished 10-minute step |
+| `events` | Status event starts and ends | Per event |
+| `warnings` | Out-of-range readings | Per reading |
+
+- State so far: `stopped` while a `Stop` event is active, `no data` if power is stale, `producing` if power is above zero, otherwise `idle`.
+- A signal is stale after 3 missed readings. An out-of-range reading counts as missed.
+- An out-of-range reading raises a warning. It is `low` severity while a manual stop or test event is active, otherwise `warning`.
+
 ## Test it
 
 Unit tests:
@@ -52,7 +81,19 @@ docker compose exec mosquitto mosquitto_sub -t 'kelmarsh/#' -v
 REPLAY_START=2021-08-09 REPLAY_END=2021-08-10 REPLAY_SPEED=6000 docker compose up --build replayer
 ```
 
-The replayer ends with a line like `Done: 12,958 messages in 36.0s, max lag 0.092s, 0 failed`. Stop everything with `docker compose down`.
+The replayer ends with a line like `Done: 2,364 messages in 4.9s, max lag 0.016s, 0 failed`. That day stops early because of the August 2021 outage.
+
+Full chain with visible warnings. This window has two real outlier episodes (WT1 on 6 March, WT2 on 8 March) and takes about 72 seconds:
+
+```bash
+docker compose down -v
+REPLAY_START=2021-03-05 REPLAY_END=2021-03-10 REPLAY_SPEED=6000 docker compose up --build -d
+docker compose logs -f twin
+```
+
+Open <http://localhost:3000> and watch it update. The twin log prints 10 `WARNING` lines. `docker compose logs replayer` ends with `Done: 34,620 messages`.
+
+Stop everything with `docker compose down -v`.
 
 ## Streams
 
