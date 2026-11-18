@@ -1,0 +1,249 @@
+"""Normal-behaviour models of the gearbox and generator bearing temperatures, and the health rules built on them.
+
+Shared by training (ml.train), the offline check (ml.evaluate) and the twin, so all three score the same way.
+"""
+import json
+import math
+from collections import deque
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from preprocessing.config import PROJECT_ROOT
+
+MODELS_DIR = PROJECT_ROOT / "data" / "models"
+COMPONENTS = {"gearbox": "gear_oil_temp", "generator_bearing": "gen_bearing_temp"}  # component -> temperature
+BASE_INPUTS = ["wind_speed", "power", "ambient_temp"]
+# Temperatures follow the load over hours, so the model also gets the recent load, not only the current 10 minutes.
+# The 12 h window tells a warm component from one that is still warming up after standing still in the cold.
+# Each window covers (T - length, T] and needs a minimum number of power readings, else the value is missing.
+POWER_WINDOWS = {
+    "power_mean_1h": (timedelta(hours=1), 4),
+    "power_mean_3h": (timedelta(hours=3), 12),
+    "power_mean_12h": (timedelta(hours=12), 48),
+}
+FEATURES = BASE_INPUTS + list(POWER_WINDOWS)
+HISTORY = max(length for length, _ in POWER_WINDOWS.values())
+
+# A turbine is scored only after producing for the last hour; at idle the temperature mostly shows how long
+# ago the turbine stopped, which the model cannot know.
+PRODUCING_KW = 100.0
+PRODUCING_WINDOW = timedelta(hours=1)
+PRODUCING_MIN_READINGS = 4
+# Below this quantile of the training temperature the component is still warming up: the model is known to be
+# wrong there, and a cold component cannot be overheating, so it is not scored.
+WARM_QUANTILE = 0.05
+
+STEP = timedelta(minutes=10)
+SMOOTH_WINDOW = timedelta(hours=1)  # residuals are averaged over the last hour (6 readings)
+# Tuned on 2021-2022 with ml.evaluate: about 4x fewer alarm episodes than 3 sigma and 3 steps, while the known events
+# (19 July 2022 heatwave, WT2 bearing on 1-2 Jan 2021) still alarm.
+THRESHOLD_SIGMA = 3.5
+ALARM_STEPS = 6  # the smoothed residual must stay above the threshold this many steps in a row to raise an alarm
+CLEAR_FRACTION = 0.7  # an alarm clears only once the smoothed residual falls below this share of the threshold
+# Long-term mean residual of the scored steps, with the minimum number of steps it needs. A rising 30-day trend
+# means the component runs hotter than it used to under the same conditions: plan an inspection.
+TRENDS = {"trend_7d": (timedelta(days=7), 288), "trend_30d": (timedelta(days=30), 1008)}
+DEGRADATION_TREND = "trend_30d"
+# The trend must stay above its threshold this long before the component counts as degrading, so a single warm
+# month (or a seasonal swing) does not raise it. With 3 sigma and no hold, the noisier bearing trends were flagged
+# up to 10% of the time without a lasting rise.
+DEGRADATION_SIGMA = 4.0
+DEGRADATION_HOLD = timedelta(days=14)
+
+
+def add_power_history(df: pd.DataFrame) -> pd.DataFrame:
+    """Add the power window features and power_min_1h to a frame on the 10-minute grid (NaN where missing)."""
+    df = df.copy()
+    for name, (length, min_readings) in POWER_WINDOWS.items():
+        df[name] = df["power"].rolling(length, min_periods=min_readings).mean()
+    df["power_min_1h"] = df["power"].rolling(PRODUCING_WINDOW, min_periods=PRODUCING_MIN_READINGS).min()
+    return df
+
+
+def power_history(readings: Iterable[tuple[datetime, float]], step: datetime) -> dict[str, float] | None:
+    """The same values as add_power_history for one step, from (time, power) readings. None if too few readings."""
+    values = {}
+    for name, (length, min_readings) in [*POWER_WINDOWS.items(),
+                                         ("power_min_1h", (PRODUCING_WINDOW, PRODUCING_MIN_READINGS))]:
+        window = [p for t, p in readings if step - length < t <= step]
+        if len(window) < min_readings:
+            return None
+        values[name] = min(window) if name == "power_min_1h" else sum(window) / len(window)
+    return values
+
+
+def producing(power_min_1h: float) -> bool:
+    return power_min_1h > PRODUCING_KW
+
+
+def stop_mask(index: pd.DatetimeIndex, status: pd.DataFrame) -> np.ndarray:
+    """True for every 10-minute row that overlaps an active Stop event.
+
+    A row with timestamp T covers [T, T + 10 min). An event without an end time only marks its start.
+    """
+    stops = status[status["status"] == "Stop"]
+    # Compare as naive UTC datetime64; tz-aware columns would become object arrays.
+    times = index.tz_convert(None).to_numpy()
+    start = stops["start"].dt.tz_convert(None).to_numpy()
+    end = stops["end"].fillna(stops["start"]).dt.tz_convert(None).to_numpy()
+    first = np.searchsorted(times, start - np.timedelta64(10, "m"), side="right")
+    last = np.searchsorted(times, end, side="right")
+    delta = np.zeros(len(index) + 1, dtype=np.int64)
+    np.add.at(delta, first, 1)
+    np.add.at(delta, last, -1)
+    return np.cumsum(delta[:-1]) > 0
+
+
+def health_score(smoothed: float, threshold: float) -> float:
+    """100 when the component is not hotter than expected, falling to 0 at the alarm threshold."""
+    return float(np.clip(100 * (1 - smoothed / threshold), 0, 100))
+
+
+class RollingMean:
+    """Mean of the values of the last `length` of data time; None while there are fewer than min_count."""
+
+    def __init__(self, length: timedelta, min_count: int):
+        self.length = length
+        self.min_count = min_count
+        self.values: deque[tuple[datetime, float]] = deque()
+        self.total = 0.0
+
+    def add(self, time: datetime, value: float) -> None:
+        self.values.append((time, value))
+        self.total += value
+        while self.values[0][0] <= time - self.length:
+            self.total -= self.values.popleft()[1]
+
+    def mean(self) -> float | None:
+        return self.total / len(self.values) if len(self.values) >= self.min_count else None
+
+
+class HealthTracker:
+    """Turns one component's residuals into a smoothed residual, health score, alarm and long-term trend."""
+
+    def __init__(self, threshold: float, trend_threshold: float):
+        self.threshold = threshold
+        self.trend_threshold = trend_threshold
+        self.smooth = RollingMean(SMOOTH_WINDOW, 1)
+        self.trends = {name: RollingMean(length, min_count) for name, (length, min_count) in TRENDS.items()}
+        self.above = 0  # consecutive scored steps with the smoothed residual above the threshold
+        self.alarm = False
+        self.last_time: datetime | None = None
+        self.trend_above_since: datetime | None = None  # data time the degradation trend went above its threshold
+
+    def update(self, time: datetime, residual: float, stopped: bool) -> dict:
+        if self.last_time is not None:
+            gap = time - self.last_time
+            if gap >= SMOOTH_WINDOW:
+                self.alarm = False  # nothing scored for an hour, so nothing shows the alarm still holds
+            if gap > STEP:
+                self.above = 0  # steps in between were not scored, so the run is broken
+        self.last_time = time
+        self.smooth.add(time, residual)
+        smoothed = self.smooth.mean()
+        # A stopped turbine cools down or heats up for reasons the model does not know, so it never raises an alarm.
+        self.above = self.above + 1 if smoothed > self.threshold and not stopped else 0
+        if self.above >= ALARM_STEPS:
+            self.alarm = True
+        elif smoothed < CLEAR_FRACTION * self.threshold:
+            self.alarm = False
+        result = {"smoothed_residual": smoothed, "health": health_score(smoothed, self.threshold), "anomaly": self.alarm}
+        for name, trend in self.trends.items():
+            trend.add(time, residual)
+            if (value := trend.mean()) is not None:
+                result[name] = value
+        if result.get(DEGRADATION_TREND, -math.inf) > self.trend_threshold:
+            self.trend_above_since = self.trend_above_since or time
+        else:
+            self.trend_above_since = None
+        result["degrading"] = self.trend_above_since is not None and time - self.trend_above_since >= DEGRADATION_HOLD
+        return result
+
+
+class NormalBehaviourModel:
+    """A trained model of one component of one turbine plus its metadata (thresholds, ranges, metrics)."""
+
+    def __init__(self, regressor, meta: dict):
+        self.regressor = regressor
+        self.meta = meta
+        self.version = meta["version"]
+        self.threshold = meta["threshold"]
+        self.trend_threshold = meta["trend_threshold"]
+        self.warm_threshold = meta["warm_threshold"]
+        self.input_range = meta["input_range"]
+
+    def predict(self, inputs: np.ndarray) -> np.ndarray:
+        """Inputs as rows of FEATURES."""
+        return self.regressor.predict(np.atleast_2d(inputs))
+
+    def unusual(self, inputs: dict[str, float]) -> bool:
+        """True if any input is outside the range seen in training, where the prediction is an extrapolation."""
+        return any(not low <= inputs[f] <= high for f, (low, high) in self.input_range.items())
+
+    @staticmethod
+    def name(turbine: int, component: str) -> str:
+        return f"wt{turbine}_{component}"
+
+    def save(self, models_dir: Path, turbine: int, component: str) -> None:
+        models_dir.mkdir(parents=True, exist_ok=True)
+        joblib.dump(self.regressor, models_dir / f"{self.name(turbine, component)}.joblib")
+        (models_dir / f"{self.name(turbine, component)}.json").write_text(json.dumps(self.meta, indent=2))
+
+    @classmethod
+    def load(cls, models_dir: Path, turbine: int, component: str) -> "NormalBehaviourModel":
+        name = cls.name(turbine, component)
+        meta = json.loads((models_dir / f"{name}.json").read_text())
+        if meta.get("features") != FEATURES:
+            raise ValueError(f"Model {name} in {models_dir} uses other features; run python -m ml.train again")
+        return cls(joblib.load(models_dir / f"{name}.joblib"), meta)
+
+
+def load_models(models_dir: Path, turbines: list[int]) -> dict[int, dict[str, NormalBehaviourModel]]:
+    """The models that exist, per turbine and component; a missing model is left out."""
+    models = {}
+    for t in turbines:
+        for component in COMPONENTS:
+            name = NormalBehaviourModel.name(t, component)
+            if (models_dir / f"{name}.joblib").exists() and (models_dir / f"{name}.json").exists():
+                models.setdefault(t, {})[component] = NormalBehaviourModel.load(models_dir, t, component)
+    return models
+
+
+class ComponentMonitor:
+    """Health of one component of one turbine: whether a step is scored, and the status shown to the operator."""
+
+    def __init__(self, model: NormalBehaviourModel | None):
+        self.model = model
+        self.tracker = HealthTracker(model.threshold, model.trend_threshold) if model else None
+        self.health: float | None = None  # kept while a step is not scored, so the last score stays visible
+        self.status = "no data" if model else "no model"
+
+    def skip(self, status: str) -> None:
+        """Record why this step is not scored."""
+        if self.model:
+            self.status = status
+
+    def score(self, time: datetime, inputs: dict[str, float], actual: float, stopped: bool,
+              predicted: float | None = None) -> dict | None:
+        """Score one step of a producing turbine. Returns the fields to store, or None while warming up.
+
+        `predicted` can be passed in when it was computed in bulk (ml.evaluate).
+        """
+        if actual < self.model.warm_threshold:
+            self.status = "warming up"
+            return None
+        if predicted is None:
+            predicted = float(self.model.predict([inputs[f] for f in FEATURES])[0])
+        result = self.tracker.update(time, actual - predicted, stopped)
+        unusual = self.model.unusual(inputs)
+        self.health = result["health"]
+        self.status = ", ".join(["anomaly" if result["anomaly"] else "ok"]
+                                + (["degrading"] if result["degrading"] else [])
+                                + (["unusual conditions"] if unusual else []))
+        return {"predicted": predicted, "actual": actual, "residual": actual - predicted, **result,
+                "unusual_inputs": unusual, "status": self.status}

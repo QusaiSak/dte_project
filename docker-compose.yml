@@ -43,6 +43,9 @@ services:
       REPLAY_SPEED: ${REPLAY_SPEED:-600}
       INFLUX_URL: http://influxdb:8086
       INFLUX_TOKEN: ${INFLUX_TOKEN:-kelmarsh-local-token}
+      MODELS_DIR: /app/data/models
+    volumes:
+      - ./data/models:/app/data/models:ro
     healthcheck:
       test: ["CMD", "test", "-f", "/tmp/twin-ready"]
       interval: 2s

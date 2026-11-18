@@ -1,6 +1,9 @@
 """State of every turbine, driven by the replayed messages. All time logic uses data time, never the wall clock."""
+from collections import deque
 from datetime import datetime, timedelta
 
+from ml.model import (BASE_INPUTS, COMPONENTS, HISTORY, ComponentMonitor, NormalBehaviourModel, power_history,
+                      producing)
 from preprocessing.config import SIGNAL_NAMES, VALID_RANGES
 
 STEP = timedelta(minutes=10)
@@ -18,11 +21,13 @@ def floor_step(time: datetime) -> datetime:
 
 
 class Turbine:
-    def __init__(self, number: int):
+    def __init__(self, number: int, models: dict[str, NormalBehaviourModel] | None = None):
         self.number = number
         self.latest: dict[str, float] = {}
         self.last_seen: dict[str, datetime] = {}
         self.active: dict[tuple, dict] = {}
+        self.monitors = {c: ComponentMonitor((models or {}).get(c)) for c in COMPONENTS}
+        self.powers: deque[tuple[datetime, float]] = deque()  # in-range power readings of the last HISTORY
 
     def apply(self, time: datetime, message: dict) -> list[dict]:
         """Update from one message. Returns the records to store."""
@@ -51,6 +56,10 @@ class Turbine:
             return [self._warning(time, signal, value)]
         self.latest[signal] = value
         self.last_seen[signal] = time
+        if signal == "power":
+            self.powers.append((time, value))
+            while self.powers[0][0] <= time - HISTORY:
+                self.powers.popleft()
         return [{"measurement": "sensor", "tags": {"turbine": str(self.number)}, "fields": {signal: value}, "time": time}]
 
     def _warning(self, time: datetime, signal: str, value: float) -> dict:
@@ -71,8 +80,11 @@ class Turbine:
         seen = self.last_seen.get(signal)
         return seen is None or step - seen >= STALE_AFTER
 
+    def stopped(self) -> bool:
+        return any(status == "Stop" for status, _, _ in self.active)
+
     def state(self, step: datetime) -> str:
-        if any(status == "Stop" for status, _, _ in self.active):
+        if self.stopped():
             return "stopped"
         if self.is_stale("power", step):
             return "no data"
@@ -83,16 +95,50 @@ class Turbine:
         fields = {"state": self.state(step), "stale": sum(self.is_stale(s, step) for s in SIGNAL_NAMES)}
         if not self.is_stale("power", step):
             fields["power"] = self.latest["power"]
+        for component, monitor in self.monitors.items():
+            fields[f"{component}_status"] = monitor.status
+            if monitor.health is not None:
+                fields[f"{component}_health"] = monitor.health
         return {"measurement": "state", "tags": {"turbine": str(self.number)}, "fields": fields, "time": step}
 
+    def assess(self, step: datetime) -> list[dict]:
+        """Score every component with a model for one finished step. Returns the records to store.
+
+        A component is scored only when the inputs, its temperature and enough power history are present, and the
+        turbine has produced for the last hour. Otherwise its status says why and its health score keeps its last
+        value.
+        """
+        if all(m.model is None for m in self.monitors.values()):
+            return []
+        history = power_history(self.powers, step)
+        inputs_fresh = history is not None and not any(self.is_stale(s, step) for s in BASE_INPUTS)
+        records = []
+        for component, monitor in self.monitors.items():
+            if monitor.model is None:
+                continue
+            target = COMPONENTS[component]
+            if not inputs_fresh or self.is_stale(target, step):
+                monitor.skip("no data")
+            elif not producing(history["power_min_1h"]):
+                monitor.skip("not producing")
+            elif fields := monitor.score(step, {**self.latest, **history}, self.latest[target], self.stopped()):
+                records.append({
+                    "measurement": "ml",
+                    "tags": {"turbine": str(self.number), "component": component,
+                             "model_version": monitor.model.version},
+                    "fields": fields,
+                    "time": step,
+                })
+        return records
 
 class Farm:
-    def __init__(self, turbines: list[int]):
+    def __init__(self, turbines: list[int], models: dict[int, dict[str, NormalBehaviourModel]] | None = None):
         self.numbers = turbines
+        self.models = models or {}
         self._reset()
 
     def _reset(self) -> None:
-        self.turbines = {n: Turbine(n) for n in self.numbers}
+        self.turbines = {n: Turbine(n, self.models.get(n)) for n in self.numbers}
         self.step = None  # the oldest 10-minute step that is not finished yet
         self.last_message = None
 
@@ -122,6 +168,9 @@ class Farm:
             self.step = floor_step(now)
         records = []
         while self.step + STEP <= now:
-            records += [t.snapshot(self.step) for t in self.turbines.values()]
+            for turbine in self.turbines.values():
+                assessments = turbine.assess(self.step)  # first, so the state record carries the new health scores
+                records.append(turbine.snapshot(self.step))
+                records += assessments
             self.step += STEP
         return records

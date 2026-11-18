@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY preprocessing/ preprocessing/
+COPY ml/ ml/
 COPY twin/ twin/
 
 CMD ["python", "-u", "-m", "twin.run"]

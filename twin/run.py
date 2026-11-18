@@ -14,6 +14,7 @@ from pathlib import Path
 
 import paho.mqtt.client as mqtt
 
+from ml.model import COMPONENTS, MODELS_DIR, load_models
 from preprocessing.config import TURBINES
 from twin.state import Farm
 from twin.storage import Storage
@@ -73,13 +74,20 @@ def main() -> None:
     parser.add_argument("--influx-token", default=os.environ.get("INFLUX_TOKEN", "kelmarsh-local-token"))
     parser.add_argument("--influx-org", default=os.environ.get("INFLUX_ORG", "kelmarsh"))
     parser.add_argument("--influx-bucket", default=os.environ.get("INFLUX_BUCKET", "kelmarsh"))
+    parser.add_argument("--models", type=Path, default=Path(os.environ.get("MODELS_DIR", MODELS_DIR)),
+                        help="folder with the trained models from python -m ml.train")
     args = parser.parse_args()
     if args.speed <= 0:
         parser.error("--speed must be positive")
 
     READY_FILE.unlink(missing_ok=True)
+    models = load_models(args.models, TURBINES)
+    missing = [f"WT{t} {c}" for t in TURBINES for c in COMPONENTS if c not in models.get(t, {})]
+    if missing:
+        print(f"No model for {', '.join(missing)} in {args.models}; their health shows \"no model\". "
+              f"Run python -m ml.train to create the models.", flush=True)
     storage = Storage(args.influx_url, args.influx_token, args.influx_org, args.influx_bucket)
-    twin = Twin(Farm(TURBINES), storage, args.speed)
+    twin = Twin(Farm(TURBINES, models), storage, args.speed)
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="kelmarsh-twin")
     client.on_connect = twin.on_connect
     client.on_subscribe = twin.on_subscribe

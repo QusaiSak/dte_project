@@ -7,6 +7,36 @@
   "time": { "from": "now-24h", "to": "now" },
   "timepicker": { "refresh_intervals": ["1s", "2s", "5s", "10s"] },
   "timezone": "utc",
+  "templating": {
+    "list": [
+      {
+        "name": "component",
+        "label": "Component",
+        "type": "custom",
+        "query": "gearbox,generator_bearing",
+        "current": { "selected": true, "text": "gearbox", "value": "gearbox" },
+        "options": [
+          { "selected": true, "text": "gearbox", "value": "gearbox" },
+          { "selected": false, "text": "generator_bearing", "value": "generator_bearing" }
+        ]
+      },
+      {
+        "name": "turbine",
+        "label": "Turbine (temperature chart)",
+        "type": "custom",
+        "query": "1,2,3,4,5,6",
+        "current": { "selected": true, "text": "1", "value": "1" },
+        "options": [
+          { "selected": true, "text": "1", "value": "1" },
+          { "selected": false, "text": "2", "value": "2" },
+          { "selected": false, "text": "3", "value": "3" },
+          { "selected": false, "text": "4", "value": "4" },
+          { "selected": false, "text": "5", "value": "5" },
+          { "selected": false, "text": "6", "value": "6" }
+        ]
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -34,16 +64,16 @@
       "type": "table",
       "title": "Current state",
       "transformations": [
-        { "id": "organize", "options": { "indexByName": { "Turbine": 0, "State": 1, "Power (kW)": 2, "Stale signals": 3 } } }
+        { "id": "organize", "options": { "indexByName": { "Turbine": 0, "State": 1, "Power (kW)": 2, "Gearbox": 3, "Generator bearing": 4, "Stale signals": 5 } } }
       ],
-      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 4 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
       "datasource": { "type": "influxdb", "uid": "influxdb" },
       "options": { "showHeader": true },
       "fieldConfig": { "defaults": { "noValue": "no data", "custom": { "minWidth": 60 } }, "overrides": [] },
       "targets": [
         {
           "refId": "A",
-          "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\nfrom(bucket: \"kelmarsh\")\n  |> range(start: date.sub(d: 1h, from: latest), stop: date.add(d: 1s, to: latest))\n  |> filter(fn: (r) => r._measurement == \"state\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> group()\n  |> map(fn: (r) => ({Turbine: \"WT\" + r.turbine, State: r.state, \"Power (kW)\": if exists r.power then string(v: int(v: r.power)) else \"no data\",\"Stale signals\": r.stale}))\n  |> sort(columns: [\"Turbine\"])"
+          "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\nfrom(bucket: \"kelmarsh\")\n  |> range(start: date.sub(d: 1h, from: latest), stop: date.add(d: 1s, to: latest))\n  |> filter(fn: (r) => r._measurement == \"state\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> group()\n  |> map(fn: (r) => ({Turbine: \"WT\" + r.turbine, State: r.state, \"Power (kW)\": if exists r.power then string(v: int(v: r.power)) else \"no data\", Gearbox: (if exists r.gearbox_health then string(v: int(v: r.gearbox_health)) + \" \" else \"\") + (if exists r.gearbox_status then r.gearbox_status else \"no model\"), \"Generator bearing\": (if exists r.generator_bearing_health then string(v: int(v: r.generator_bearing_health)) + \" \" else \"\") + (if exists r.generator_bearing_status then r.generator_bearing_status else \"no model\"), \"Stale signals\": r.stale}))\n  |> sort(columns: [\"Turbine\"])"
         }
       ]
     },
@@ -109,7 +139,7 @@
       "transformations": [
         { "id": "organize", "options": { "indexByName": { "Data time": 0, "Turbine": 1, "Type": 2, "Detail": 3 } } }
       ],
-      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 14 },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 22 },
       "datasource": { "type": "influxdb", "uid": "influxdb" },
       "options": { "showHeader": true },
       "fieldConfig": { "defaults": {}, "overrides": [] },
@@ -117,6 +147,71 @@
         {
           "refId": "A",
           "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\nfirst = date.sub(d: 30d, from: latest)\nlast_time = date.add(d: 1h, to: latest)\nevents = from(bucket: \"kelmarsh\")\n  |> range(start: first, stop: last_time)\n  |> filter(fn: (r) => r._measurement == \"events\" and r._field == \"message\")\n  |> map(fn: (r) => ({_time: r._time, Turbine: \"WT\" + r.turbine, Type: r.status, Detail: r.edge + \": \" + r._value}))\nwarnings = from(bucket: \"kelmarsh\")\n  |> range(start: first, stop: last_time)\n  |> filter(fn: (r) => r._measurement == \"warnings\" and r._field == \"message\")\n  |> map(fn: (r) => ({_time: r._time, Turbine: \"WT\" + r.turbine, Type: \"Out of range (\" + r.severity + \")\", Detail: r._value}))\nunion(tables: [events, warnings])\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 50)\n  |> rename(columns: {_time: \"Data time\"})"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "WT${turbine} ${component} temperature, actual vs predicted (°C), last 24 h of replayed data",
+      "description": "Predicted by the normal-behaviour model from wind speed, power, ambient temperature and recent load. Hotter than predicted lowers the health score. Gaps: the turbine is not producing or still warming up. Choose turbine and component at the top.",
+      "gridPos": { "h": 9, "w": 16, "x": 0, "y": 31 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "fieldConfig": {
+        "defaults": { "unit": "celsius", "noValue": "no data", "custom": { "spanNulls": false, "insertNulls": 1200000, "showPoints": "never" } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\noffset = duration(v: int(v: now()) - int(v: latest))\nfrom(bucket: \"kelmarsh\")\n  |> range(start: date.sub(d: 24h, from: latest), stop: date.add(d: 1s, to: latest))\n  |> filter(fn: (r) => r._measurement == \"ml\" and r.turbine == \"${turbine}\" and r.component == \"${component}\" and (r._field == \"actual\" or r._field == \"predicted\"))\n  |> timeShift(duration: offset)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> map(fn: (r) => ({_time: r._time, Actual: r.actual, Predicted: r.predicted}))"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "${component} health score, last 24 h",
+      "description": "100 = not hotter than expected, 0 = at the alarm threshold. The current-state table shows the status as text.",
+      "gridPos": { "h": 10, "w": 6, "x": 0, "y": 4 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "WT${__field.labels.turbine}",
+          "min": 0,
+          "max": 100,
+          "noValue": "no data",
+          "custom": { "spanNulls": false, "insertNulls": 1200000, "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\noffset = duration(v: int(v: now()) - int(v: latest))\nfrom(bucket: \"kelmarsh\")\n  |> range(start: date.sub(d: 24h, from: latest), stop: date.add(d: 1s, to: latest))\n  |> filter(fn: (r) => r._measurement == \"state\" and r._field == \"${component}_health\")\n  |> timeShift(duration: offset)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\", \"turbine\"])"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "${component} 30-day trend (°C), last 90 days of replayed data",
+      "description": "Mean residual of the last 30 days. A rising trend means the component runs hotter than it used to under the same conditions; above its degradation threshold the status says degrading. Shown from 7 days of scored data on.",
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 31 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "WT${__field.labels.turbine}",
+          "unit": "celsius",
+          "noValue": "no trend yet: needs 7 days of scored data",
+          "custom": { "spanNulls": false, "insertNulls": 86400000, "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "import \"date\"\nlatest = (from(bucket: \"kelmarsh\") |> range(start: 2015-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == \"state\" and r.turbine == \"1\" and r._field == \"stale\") |> last() |> findRecord(fn: (key) => true, idx: 0))._time\noffset = duration(v: int(v: now()) - int(v: latest))\nfrom(bucket: \"kelmarsh\")\n  |> range(start: date.sub(d: 90d, from: latest), stop: date.add(d: 1s, to: latest))\n  |> filter(fn: (r) => r._measurement == \"ml\" and r.component == \"${component}\" and r._field == \"trend_30d\")\n  |> aggregateWindow(every: 6h, fn: last, createEmpty: false)\n  |> timeShift(duration: offset)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\", \"turbine\"])"
         }
       ]
     }
