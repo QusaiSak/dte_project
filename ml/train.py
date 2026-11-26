@@ -1,8 +1,10 @@
 """Train one normal-behaviour model per turbine and component: the gear oil and generator bearing temperatures
-from wind speed, power, ambient temperature and the mean power over the last 1 h, 3 h and 12 h.
+from wind speed, power, ambient temperature, rotor speed, the mean power over the last 1 h, 3 h and 12 h, the mean
+rotor speed over the last hour and the mean ambient temperature over the last 6 h.
 
 Only the training period is used. The last year of it is held out to measure the error and to set the alarm and
-degradation thresholds; the saved model is then refitted on the whole training period.
+degradation thresholds; the saved model is then refitted on the whole training period. How the alarm settings in
+SCORING were chosen, also without the replay period: see ml.tune.
 
 Usage:
     python -m ml.train [--data data/processed] [--models data/models] [--turbines 1 2 3] [--components gearbox]
@@ -13,7 +15,7 @@ Output per turbine and component:
                                         training inputs (for drift checks)
 """
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -21,8 +23,8 @@ import pandas as pd
 import sklearn
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from ml.model import (COMPONENTS, DEGRADATION_SIGMA, DEGRADATION_TREND, FEATURES, MODELS_DIR, PRODUCING_KW,
-                      SMOOTH_WINDOW, THRESHOLD_SIGMA, TRENDS, WARM_QUANTILE, NormalBehaviourModel, add_power_history,
+from ml.model import (COMPONENTS, DEGRADATION_SIGMA, DEGRADATION_TREND, FEATURES, LOAD_BINS, MODELS_DIR,
+                      PRODUCING_KW, SCORING, TRENDS, WARM_QUANTILE, NormalBehaviourModel, add_history, load_factors,
                       producing, stop_mask)
 from preprocessing.config import OUT_DIR, PERIODS, TURBINES
 
@@ -30,15 +32,15 @@ VALIDATION_START = "2020-01-01"  # the last year of the training period
 DRIFT_SAMPLE = 2000  # training inputs kept per feature for KS tests against the replayed data
 
 
-def producing_rows(data_dir: Path, turbine: int) -> pd.DataFrame:
-    """Rows of the training period with all inputs present, producing for the last hour and no Stop event.
+def producing_rows(data_dir: Path, turbine: int, period: tuple[str, str] = PERIODS["train"]) -> pd.DataFrame:
+    """Rows of the period with all inputs present, producing for the last hour and no Stop event.
 
-    The power history is computed on the full timeline, so the first rows of the period have it too.
-    Out-of-range readings are not removed; none of them are in the model's inputs or targets.
+    The history is computed on the full timeline, so the first rows of the period have it too.
+    Out-of-range readings are not removed. The rotor speed glitches happen only with no power, so none are in these rows.
     """
-    scada = add_power_history(pd.read_parquet(data_dir / "scada" / f"wt{turbine}.parquet"))
+    scada = add_history(pd.read_parquet(data_dir / "scada" / f"wt{turbine}.parquet"))
     status = pd.read_parquet(data_dir / "status" / f"wt{turbine}.parquet")
-    start, end = PERIODS["train"]
+    start, end = period
     df = scada[(scada.index >= start) & (scada.index < end)]
     complete = df[FEATURES + ["power_min_1h"]].notna().all(axis=1).to_numpy()
     running = producing(df["power_min_1h"]).to_numpy() & ~stop_mask(df.index, status)
@@ -54,19 +56,19 @@ def fit(df: pd.DataFrame, target: str) -> HistGradientBoostingRegressor:
     return new_regressor().fit(df[FEATURES].to_numpy(), df[target].to_numpy())
 
 
-def validate(df: pd.DataFrame, target: str) -> tuple[dict, float, float]:
-    """Fit on the years before VALIDATION_START and score the year after.
+def warm_rows(rows: pd.DataFrame, target: str) -> tuple[pd.DataFrame, float]:
+    """The rows with the component warmed up (the same steps the twin scores), and the warm threshold."""
+    df = rows[rows[target].notna()]
+    warm_threshold = float(df[target].quantile(WARM_QUANTILE))
+    return df[df[target] >= warm_threshold], warm_threshold
 
-    Returns the metrics, the alarm threshold (on the one-hour smoothed residual) and the degradation threshold
-    (on the long-term trend), THRESHOLD_SIGMA and DEGRADATION_SIGMA standard deviations of what a healthy year shows.
-    """
-    fit_part = df[df.index < VALIDATION_START]
-    val_part = df[df.index >= VALIDATION_START]
-    regressor = fit(fit_part, target)
-    residual = val_part[target] - regressor.predict(val_part[FEATURES].to_numpy())
-    smoothed = residual.rolling(SMOOTH_WINDOW).mean()  # the same one-hour window as the twin
-    length, min_count = TRENDS[DEGRADATION_TREND]
-    trend = residual.rolling(length, min_periods=min_count).mean()
+
+def validate(df: pd.DataFrame, target: str, validation_start: str) -> tuple[dict, pd.Series, pd.Series]:
+    """Fit on the rows before validation_start and score the rows after. Returns the metrics, the validation
+    residuals and the load (power_mean_1h) of those rows."""
+    fit_part = df[df.index < validation_start]
+    val_part = df[df.index >= validation_start]
+    residual = val_part[target] - fit(fit_part, target).predict(val_part[FEATURES].to_numpy())
     baseline = val_part[target] - fit_part[target].mean()
     metrics = {
         "fit_rows": len(fit_part),
@@ -75,10 +77,31 @@ def validate(df: pd.DataFrame, target: str) -> tuple[dict, float, float]:
         "rmse": round(float(np.sqrt((residual ** 2).mean())), 3),
         "bias": round(float(residual.mean()), 3),
         "baseline_mae": round(float(baseline.abs().mean()), 3),
+    }
+    return metrics, residual, val_part["power_mean_1h"]
+
+
+def calibrate(residual: pd.Series, load: pd.Series, scoring: dict) -> dict:
+    """The alarm settings of one component from validation residuals of a healthy period.
+
+    The alarm threshold is scoring["sigma"] standard deviations of the smoothed (and, if load_scaled, load-scaled)
+    residual; the degradation threshold DEGRADATION_SIGMA standard deviations of the long-term trend.
+    """
+    factors = load_factors(residual, load) if scoring["load_scaled"] else None
+    scaled = residual * np.array(factors)[np.digitize(load, LOAD_BINS)] if factors else residual
+    smoothed = scaled.rolling(scoring["smooth"]).mean()  # the same window as the twin
+    length, min_count = TRENDS[DEGRADATION_TREND]
+    trend = residual.rolling(length, min_periods=min_count).mean()
+    return {
+        "smooth_minutes": scoring["smooth"] // timedelta(minutes=1),
+        "load_bins": LOAD_BINS,
+        "load_factors": factors,
+        "threshold_sigma": scoring["sigma"],
+        "threshold": round(scoring["sigma"] * float(smoothed.std()), 4),
+        "trend_threshold": round(DEGRADATION_SIGMA * float(trend.std()), 4),
         "smoothed_residual_std": round(float(smoothed.std()), 3),
         f"{DEGRADATION_TREND}_std": round(float(trend.std()), 3),
     }
-    return metrics, THRESHOLD_SIGMA * float(smoothed.std()), DEGRADATION_SIGMA * float(trend.std())
 
 
 def input_summary(df: pd.DataFrame) -> dict:
@@ -95,31 +118,38 @@ def input_summary(df: pd.DataFrame) -> dict:
     }
 
 
-def train_component(rows: pd.DataFrame, turbine: int, component: str, version: str) -> NormalBehaviourModel:
-    target = COMPONENTS[component]
-    df = rows[rows[target].notna()]
-    warm_threshold = float(df[target].quantile(WARM_QUANTILE))
-    df = df[df[target] >= warm_threshold]  # trained on the same steps the twin scores
-    metrics, threshold, trend_threshold = validate(df, target)
+def build_model(regressor, df: pd.DataFrame, turbine: int, component: str, version: str, period: tuple[str, str],
+                validation_start: str, warm_threshold: float, metrics: dict, calibration: dict) -> NormalBehaviourModel:
     meta = {
         "version": version,
         "turbine": turbine,
         "component": component,
         "features": FEATURES,
-        "target": target,
-        "train_period": PERIODS["train"],
-        "validation_start": VALIDATION_START,
+        "target": COMPONENTS[component],
+        "train_period": list(period),
+        "validation_start": validation_start,
         "producing_kw": PRODUCING_KW,
         "train_rows": len(df),
         "sklearn_version": sklearn.__version__,
-        "threshold": round(threshold, 4),
-        "trend_threshold": round(trend_threshold, 4),
+        **{k: v for k, v in calibration.items() if not k.endswith("_std")},
         "warm_threshold": round(warm_threshold, 2),
         "input_range": {f: [round(float(df[f].min()), 4), round(float(df[f].max()), 4)] for f in FEATURES},
-        "validation": metrics,
+        "validation": metrics | {k: v for k, v in calibration.items() if k.endswith("_std")},
         "inputs": input_summary(df),
     }
-    return NormalBehaviourModel(fit(df, target), meta)
+    return NormalBehaviourModel(regressor, meta)
+
+
+def train_component(rows: pd.DataFrame, turbine: int, component: str, version: str,
+                    period: tuple[str, str] = PERIODS["train"],
+                    validation_start: str = VALIDATION_START) -> NormalBehaviourModel:
+    """Validate on the year from validation_start to set the thresholds, then refit on all rows of the period."""
+    target = COMPONENTS[component]
+    df, warm_threshold = warm_rows(rows, target)
+    metrics, residual, load = validate(df, target, validation_start)
+    calibration = calibrate(residual, load, SCORING[component])
+    return build_model(fit(df, target), df, turbine, component, version, period, validation_start, warm_threshold,
+                       metrics, calibration)
 
 
 def main() -> None:

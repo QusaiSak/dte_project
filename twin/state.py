@@ -2,8 +2,8 @@
 from collections import deque
 from datetime import datetime, timedelta
 
-from ml.model import (BASE_INPUTS, COMPONENTS, HISTORY, ComponentMonitor, NormalBehaviourModel, power_history,
-                      producing)
+from ml.model import (BASE_INPUTS, COMPONENTS, HISTORY, HISTORY_SIGNALS, ComponentMonitor, NormalBehaviourModel,
+                      history, producing)
 from preprocessing.config import SIGNAL_NAMES, VALID_RANGES
 
 STEP = timedelta(minutes=10)
@@ -27,7 +27,8 @@ class Turbine:
         self.last_seen: dict[str, datetime] = {}
         self.active: dict[tuple, dict] = {}
         self.monitors = {c: ComponentMonitor((models or {}).get(c)) for c in COMPONENTS}
-        self.powers: deque[tuple[datetime, float]] = deque()  # in-range power readings of the last HISTORY
+        # In-range readings of the last HISTORY, per signal the model needs a window mean of.
+        self.history: dict[str, deque[tuple[datetime, float]]] = {s: deque() for s in HISTORY_SIGNALS}
 
     def apply(self, time: datetime, message: dict) -> list[dict]:
         """Update from one message. Returns the records to store."""
@@ -56,10 +57,11 @@ class Turbine:
             return [self._warning(time, signal, value)]
         self.latest[signal] = value
         self.last_seen[signal] = time
-        if signal == "power":
-            self.powers.append((time, value))
-            while self.powers[0][0] <= time - HISTORY:
-                self.powers.popleft()
+        if signal in self.history:
+            readings = self.history[signal]
+            readings.append((time, value))
+            while readings[0][0] <= time - HISTORY:
+                readings.popleft()
         return [{"measurement": "sensor", "tags": {"turbine": str(self.number)}, "fields": {signal: value}, "time": time}]
 
     def _warning(self, time: datetime, signal: str, value: float) -> dict:
@@ -104,14 +106,14 @@ class Turbine:
     def assess(self, step: datetime) -> list[dict]:
         """Score every component with a model for one finished step. Returns the records to store.
 
-        A component is scored only when the inputs, its temperature and enough power history are present, and the
+        A component is scored only when the inputs, its temperature and enough history are present, and the
         turbine has produced for the last hour. Otherwise its status says why and its health score keeps its last
         value.
         """
         if all(m.model is None for m in self.monitors.values()):
             return []
-        history = power_history(self.powers, step)
-        inputs_fresh = history is not None and not any(self.is_stale(s, step) for s in BASE_INPUTS)
+        windows = history(self.history, step)
+        inputs_fresh = windows is not None and not any(self.is_stale(s, step) for s in BASE_INPUTS)
         records = []
         for component, monitor in self.monitors.items():
             if monitor.model is None:
@@ -119,9 +121,9 @@ class Turbine:
             target = COMPONENTS[component]
             if not inputs_fresh or self.is_stale(target, step):
                 monitor.skip("no data")
-            elif not producing(history["power_min_1h"]):
+            elif not producing(windows["power_min_1h"]):
                 monitor.skip("not producing")
-            elif fields := monitor.score(step, {**self.latest, **history}, self.latest[target], self.stopped()):
+            elif fields := monitor.score(step, {**self.latest, **windows}, self.latest[target], self.stopped()):
                 records.append({
                     "measurement": "ml",
                     "tags": {"turbine": str(self.number), "component": component,
