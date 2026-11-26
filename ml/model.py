@@ -38,9 +38,11 @@ HISTORY_SIGNALS = sorted({signal for signal, _, _ in WINDOWS.values()})
 PRODUCING_KW = 100.0
 PRODUCING_WINDOW = timedelta(hours=1)
 PRODUCING_MIN_READINGS = 4
-# Below this quantile of the training temperature the component is still warming up: the model is known to be
-# wrong there, and a cold component cannot be overheating, so it is not scored.
+# Below this quantile of the training temperature the component is below its normal temperature: still warming up
+# after a stop, or cooled down at low load. The model is known to be less accurate there, and a component cooler than
+# normal cannot be overheating, so the step is predicted (for the chart) but not scored.
 WARM_QUANTILE = 0.05
+BELOW_NORMAL = "below normal temperature"
 
 STEP = timedelta(minutes=10)
 # How each component's residual becomes its alarm signal. Chosen by ml.tune on 2019-2020 with models fitted on
@@ -258,16 +260,18 @@ class ComponentMonitor:
             self.status = status
 
     def score(self, time: datetime, inputs: dict[str, float], actual: float, stopped: bool,
-              predicted: float | None = None) -> dict | None:
-        """Score one step of a producing turbine. Returns the fields to store, or None while warming up.
+              predicted: float | None = None) -> dict:
+        """Score one step of a producing turbine. Returns the fields to store.
 
+        Below the normal temperature the step is only predicted: the fields then hold the prediction, the actual
+        value, the status and scored = False, and the health score keeps its last value.
         `predicted` can be passed in when it was computed in bulk (ml.evaluate).
         """
-        if actual < self.model.warm_threshold:
-            self.status = "warming up"
-            return None
         if predicted is None:
             predicted = float(self.model.predict([inputs[f] for f in FEATURES])[0])
+        if actual < self.model.warm_threshold:
+            self.status = BELOW_NORMAL
+            return {"predicted": predicted, "actual": actual, "status": self.status, "scored": False}
         result = self.tracker.update(time, actual - predicted, stopped, self.model.load_factor(inputs))
         unusual = self.model.unusual(inputs)
         self.health = result["health"]
@@ -275,4 +279,4 @@ class ComponentMonitor:
                                 + (["degrading"] if result["degrading"] else [])
                                 + (["unusual conditions"] if unusual else []))
         return {"predicted": predicted, "actual": actual, "residual": actual - predicted, **result,
-                "unusual_inputs": unusual, "status": self.status}
+                "unusual_inputs": unusual, "status": self.status, "scored": True}

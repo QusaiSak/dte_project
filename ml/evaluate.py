@@ -55,13 +55,13 @@ def usable_rows(data_dir: Path, turbine: int, component: str, model: NormalBehav
 
 def score(df: pd.DataFrame, stopped: np.ndarray, predicted: np.ndarray, model: NormalBehaviourModel,
           actual: pd.Series) -> pd.DataFrame:
-    """Every usable row with its fields; rows still warming up have status "warming up" only."""
+    """Every usable row with its fields; rows below normal temperature have scored = False and no health fields."""
     monitor = ComponentMonitor(model)
     rows = []
     for time, inputs, value, stop, pred in zip(df.index.to_pydatetime(), df[FEATURES].to_dict("records"),
                                                 actual, stopped, predicted):
-        fields = monitor.score(time, inputs, float(value), bool(stop), float(pred))
-        rows.append(fields or {"status": monitor.status, "anomaly": False, "degrading": False})
+        rows.append({"anomaly": False, "degrading": False}
+                    | monitor.score(time, inputs, float(value), bool(stop), float(pred)))
     return pd.DataFrame(rows, index=df.index)
 
 
@@ -101,7 +101,7 @@ def inject(df: pd.DataFrame, stopped: np.ndarray, predicted: np.ndarray, model: 
         # a missed fault counts as found at the end of the hold, so detection rate and speed are one number
         "mean_alarm_after_days": round(float(np.mean([r["alarm_after_days"] if r["alarm_after_days"] is not None
                                                       else missed for r in results])), 2) if results else None,
-        "false_alarm_episodes": len(episodes(clean[clean["status"] != "warming up"].astype({"anomaly": bool}))),
+        "false_alarm_episodes": len(episodes(clean[clean["scored"]].astype({"anomaly": bool}))),
         "results": results,
     }
 
@@ -124,12 +124,12 @@ def episodes(df: pd.DataFrame) -> list[dict]:
 
 
 def summary(df: pd.DataFrame) -> dict:
-    scored = df[df["status"] != "warming up"].astype({"anomaly": bool, "degrading": bool, "unusual_inputs": bool})
+    scored = df[df["scored"]].astype({"anomaly": bool, "degrading": bool, "unusual_inputs": bool})
     trend = scored[DEGRADATION_TREND].dropna() if DEGRADATION_TREND in scored else pd.Series(dtype=float)
     degrading = scored.index[scored["degrading"]]
     return {
         "scored_rows": len(scored),
-        "warming_up_rows": int((df["status"] == "warming up").sum()),
+        "below_normal_rows": int((~df["scored"]).sum()),
         "mae": round(float(scored["residual"].abs().mean()), 3),
         "bias": round(float(scored["residual"].mean()), 3),
         "anomalous_pct": round(float(scored["anomaly"].mean() * 100), 3),
@@ -161,11 +161,11 @@ def main() -> None:
         for component, model in components.items():
             rows = usable_rows(args.data, t, component, model, start, end)
             df = score(*rows, model, rows[0][COMPONENTS[component]])
-            if (df["status"] == "warming up").all():
+            if not df["scored"].any():
                 print(f"WT{t} {component}: no rows to score", flush=True)
                 continue
             s = report.setdefault(f"wt{t}", {})[component] = summary(df)
-            print(f"WT{t} {component}: {s['scored_rows']:,} scored, {s['warming_up_rows']:,} warming up | "
+            print(f"WT{t} {component}: {s['scored_rows']:,} scored, {s['below_normal_rows']:,} below normal temperature | "
                   f"MAE {s['mae']} °C, bias {s['bias']} | {len(s['episodes'])} alarm episodes, {s['anomalous_pct']}% "
                   f"| degrading {s['degrading_pct']}% (first {s['first_degrading']}), {DEGRADATION_TREND} "
                   f"last {s[f'{DEGRADATION_TREND}_last']} max {s[f'{DEGRADATION_TREND}_max']} "

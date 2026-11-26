@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ml.evaluate import HOLD_DAYS, RAMP_DAYS, episodes, inject, score, usable_rows
+from ml.evaluate import HOLD_DAYS, RAMP_DAYS, inject, score, usable_rows
 from ml.model import COMPONENTS, MODELS_DIR, SCORING
 from ml.train import build_model, calibrate, fit, producing_rows, validate, warm_rows
 from preprocessing.config import OUT_DIR, TURBINES
@@ -54,7 +54,7 @@ def tune_turbine(data_dir: Path, turbine: int) -> list[dict]:
             scored = scored or usable_rows(data_dir, turbine, component, model, start, end)
             clean = score(*scored, model, scored[0][target])
             injected = inject(*scored, model, component, start, end, clean)
-            warm = clean[clean["status"] != "warming up"]
+            warm = clean[clean["scored"]]
             results.append({
                 "turbine": turbine, "component": component, "smooth_hours": smooth / timedelta(hours=1),
                 "load_scaled": scaled, "sigma": sigma, "false_alarm_episodes": injected["false_alarm_episodes"],
