@@ -1,6 +1,6 @@
 # Kelmarsh Wind Farm Digital Twin
 
-Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, a first version of the twin, InfluxDB and a Grafana dashboard.
+Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, the twin with its representation model, the component health models, InfluxDB and a Grafana dashboard.
 
 ## Setup
 
@@ -9,6 +9,8 @@ Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Cu
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m preprocessing.run   # clean Parquet into data/processed/
+.venv/bin/python -m ml.train            # models into data/models/
+.venv/bin/python -m twin.learn          # power curve and limits into data/models/twin.json
 ```
 
 ## Run the replay
@@ -43,24 +45,139 @@ docker compose down -v
 
 Open <http://localhost:3000> while the stack runs; no login is needed.
 
-- The panels show the current state as text, power and state for the last 24 hours of replayed data, and the event and warning log.
+- The panels show the current state as text with its reason, expected power, performance, wakes, temperature margin and suspect signals; power and state for the last 24 hours of replayed data; and a log of events, warnings and state changes.
 - The replayed data is old, so the charts move the latest data to "now". Their time axis is therefore wall-clock time; the **Data time** panel and the log show the real data time. InfluxDB stores the real timestamps.
 - When the replay ends, every turbine turns to "no data", because no more readings arrive.
 
 ## Twin
 
-The twin subscribes to `kelmarsh/#` and writes four InfluxDB measurements, all with real data timestamps:
+The twin subscribes to `kelmarsh/#` and keeps a representation model of the farm. It writes these InfluxDB measurements, all with real data timestamps:
 
 | Measurement | Content | Written |
 |---|---|---|
 | `sensor` | In-range readings | Per reading |
-| `state` | `state`, `power`, number of stale signals | Per turbine per finished 10-minute step |
+| `state` | `state`, `state_reason`, `power`, `expected_power`, `performance_ratio`, `gearbox_margin`, `generator_bearing_margin`, `waked`, `waked_by`, `suspect_signals`, number of stale signals, `<component>_health`, `<component>_status` | Per turbine per finished 10-minute step |
+| `transitions` | `from_state`, `to_state`, `reason` | When a turbine's state changes |
+| `farm` | `wind_direction`, total `power`, `turbines_reporting` | Per finished step |
+| `ml` | `predicted`, `actual`, `status`, `scored`; when scored also `residual`, `smoothed_residual`, `health`, `anomaly`, `trend_7d`, `trend_30d`, `degrading`, `unusual_inputs`; tags `component`, `model_version` | Per turbine and component per step that is producing with all inputs present (`scored` is false below normal temperature) |
 | `events` | Status event starts and ends | Per event |
-| `warnings` | Out-of-range readings | Per reading |
+| `warnings` | Out-of-range readings (tag `kind` = `out of range`), and suspect readings (`kind` = `suspect`, with `edge` = `start` or `end`) | Per reading, or per start and end of a suspect episode |
 
-- State so far: `stopped` while a `Stop` event is active, `no data` if power is stale, `producing` if power is above zero, otherwise `idle`.
+### Parameters, learned on the training period only
+`python -m twin.learn` writes `data/models/twin.json` from 2016–2020; the replay period is never read. Without it the twin still runs, without expected power, margins and the wind check.
+
+- **Power curve:** per turbine (WT3 and WT6 have a 10 m lower hub), the median power per 0.5 m/s wind bin while no Stop or Curtailment event is active (IEC method of bins).
+- **Cut-in:** the lower edge of the first bin with a median power above zero (2.5–3 m/s).
+- **Temperature limit:** the 99.9th percentile of each component temperature (gear oil about 59.8 °C on every turbine, bearing 48–59 °C).
+- **Wind deviation limit:** the 99.9th percentile of the 1-hour mean distance between the turbine's wind speed and the median of the others (3.0–3.9 m/s).
+
+### State
+Checked in this order; the first that applies wins. The reason is shown next to the state as text.
+
+| State | When | Example reason |
+|---|---|---|
+| `fault` | A `Stop` event with IEC category *Forced outage*: the turbine itself failed | Stop event: Frequency converter not ready |
+| `stopped` | Any other `Stop` event: maintenance, standby, requested, grid (*Out of Electrical Specification*) or environment (*Out of Environmental Specification*) | Stop event (grid): Grid loss |
+| `curtailed` | A `Curtailment` event | Curtailment event: Technical curtailment |
+| `no data` | Power is stale | power missing for 30 min |
+| `stopped` | No power while the wind is at least 1.5 m/s above cut-in, without any event | no power at 8.2 m/s; no event logged |
+| `idle` | No power, lower wind | wind 2.1 m/s, too low to produce |
+| `producing` | Power above zero | |
+
+- A state from power and wind must hold 2 steps in a row before the turbine changes to it, so it does not flicker. A state from an event, the end of one, and `no data` apply at once.
+- Curtailment is only taken from events. The training period has no logged curtailment, so a rule that infers it from power and wind could not be designed or checked without the replay period.
 - A signal is stale after 3 missed readings. An out-of-range reading counts as missed.
-- An out-of-range reading raises a warning. It is `low` severity while a manual stop or test event is active, otherwise `warning`.
+
+### Derived variables
+- **`expected_power`:** the power curve at the current wind speed.
+- **`performance_ratio`:** actual over expected energy of the last hour, from the steps with at least 100 kW expected; only while `producing` or `curtailed` and the wind reading is not suspect.
+- **`<component>_margin`:** the temperature limit minus the current temperature, in °C. It complements the health score: health says whether the component is hotter than expected under these conditions, the margin how much room is left before it is hotter than it has ever normally been.
+
+### Relations
+- **Fixed:** distance and compass bearing between every pair of turbines, from `turbines.json` (270–935 m apart).
+- **Wind direction:** the circular mean of the nacelle directions of the turbines that produce. The nacelle directions agree within ±5° on 2016–2020, so no correction is applied.
+- **Wakes:** turbine B is in the wake of A when B lies within ±30° of the downwind direction of A and within 10 rotor diameters. `waked_by` lists those turbines, nearest first.
+
+### Warnings
+- **Out of range:** a reading outside `VALID_RANGES` raises a warning with its value and is not used as the current value. It is `low` severity while a manual stop or test event is active, otherwise `warning`.
+- **Suspect:** the reading may be real, so it stays the current value, but a warning is raised when the episode starts and when it ends, and the ML model does not score a step whose inputs or temperature are suspect (status `suspect data`).
+  - *Stuck sensor:* a component temperature unchanged for 1 h (ambient 3 h) or rotor speed for 1 h, while producing. In training a temperature never stayed the same for more than 3 steps while producing, though it often does on an idle turbine.
+  - *Wind speed far from the farm:* the 1-hour mean distance to the median of the other turbines is above the turbine's limit. A sign of a faulty anemometer.
+  - *Power without a turning rotor:* power above 500 kW with the rotor below 5 RPM; both are suspect.
+- Temperature jumps are not flagged: in this data, fast changes are real (cooling down after a stop, warming up at full load, weather fronts).
+
+### Initial state and time period
+By default (`INITIAL_STATE=warm`) the twin starts by reading the 12 h before `REPLAY_START` from the Parquet files, plus every status event active then, through the same code as the live messages; those records are not stored. A turbine that is already stopped at the start therefore starts as `stopped` (the replayer only sends the end of such an event), and the ML scores from the first step. `INITIAL_STATE=empty` starts without state. The period is set with `REPLAY_START` and `REPLAY_END`.
+
+### Offline run
+`python -m twin.offline [--start 2021-01-01] [--end 2023-01-01]` runs the same twin over a period without MQTT or InfluxDB and saves each measurement as Parquet in `data/offline/`, for validation (fidelity against the status log).
+
+## ML: component health
+
+One normal-behaviour model per turbine and component predicts its temperature from wind speed, power, ambient temperature, rotor speed, the mean power over the last 1 h, 3 h and 12 h, the mean rotor speed over the last hour and the mean ambient temperature over the last 6 h (`HistGradientBoostingRegressor`). The components are the **gearbox** (gear oil temperature) and the **generator bearing** (front bearing temperature). Temperatures follow the load over hours: without the recent load the model mistook every cool-down after a drop in wind for overheating.
+
+```bash
+.venv/bin/python -m ml.tune       # choose the alarm settings on 2019–2020 (about 5 min), in data/models/tuning.json
+.venv/bin/python -m ml.train      # train and save data/models/wt<N>_<component>.joblib + .json
+.venv/bin/python -m ml.evaluate   # score 2021–2022 offline: alarm episodes and degradation, in data/models/replay_anomalies.json
+.venv/bin/python -m ml.evaluate --inject   # also: how fast an injected fault is found, in data/models/fault_injection.json
+```
+
+- **Training data:** 2016-05-03 → 2020-12-31 only. Rows with all values present, no `Stop` event active, power above 100 kW for the whole last hour, and the component warmed up (see below). Out-of-range readings are not removed; none are in the model's signals.
+- **Windows:** each mean needs about two thirds of its readings: 4 of 6 for 1 h, 12 of 18 for 3 h, 24 of 36 for 6 h and 48 of 72 for 12 h; otherwise the value is missing. After the twin starts, each turbine shows `no data` until it has 8 h of power readings. Rotor speed glitches (up to 49.9 RPM) happen only with no power, so none are in the training rows.
+- **Validation:** fitted on 2016–2019 and scored on 2020; `train` prints MAE and a mean-only baseline. The saved model is then refitted on the whole training period.
+- **Version:** every training run gets a version (its UTC time). The twin stores it as the `model_version` tag of each result.
+
+### When a step is scored
+
+| Status | When | Health score |
+|---|---|---|
+| `no model` | No model file for this turbine and component | – |
+| `no data` | An input, the temperature or the history of power, rotor speed or ambient is missing or stale | Keeps its last value |
+| `not producing` | Power was not above 100 kW for the whole last hour | Keeps its last value |
+| `below normal temperature` | Temperature below the 5th percentile of training (about 48 °C gear oil, 28 °C bearing): still warming up after a stop, or cooled down at low load. The model is less accurate there, and a component cooler than normal cannot be overheating. The prediction is still written, for the chart, but the step is not scored | Keeps its last value |
+| `ok` / `anomaly` | Scored | Updated |
+
+A scored status can get `, degrading` and `, unusual conditions` appended.
+
+### Rules
+- **Residual:** actual minus predicted, averaged over the last hour (gearbox) or 6 hours (bearing). A bearing wears over days and its residual is noisy and slow, so a long window costs little delay and removes much noise.
+- **Load scaling:** the residual is divided by its spread at the current load (four bins of the 1 h mean power, spread measured in the validation year) and multiplied by its overall spread, so it stays in °C at a typical load. The residual is noisier at low load. The 30-day trend uses the unscaled residual.
+- **Health:** 100 when not hotter than expected, 0 at the alarm threshold (3 σ of that smoothed residual in the validation year for the gearbox, 4.5 σ for the bearing). Only hotter than expected counts.
+- **Alarm (`anomaly`):** raised when the smoothed residual stays above the threshold for 6 scored steps (1 hour) in a row, never while a `Stop` event is active. It clears only once the residual falls below 70 % of the threshold, or after an hour without scored steps, so it does not flicker.
+- **Trend (`trend_7d`, `trend_30d`):** mean residual of the scored steps of the last 7 and 30 days, shown from 2 and 7 days of scored data on. **Degrading** means the 30-day trend has stayed above its threshold (4 σ of the 30-day trend in the validation year) for 14 days: the component runs hotter than it used to under the same conditions, so plan an inspection.
+- **Unusual conditions (`unusual_inputs`):** an input is outside the range seen in training (for example the 39 °C nacelle ambient of 19 July 2022). The prediction is an extrapolation there, so treat an alarm with care. It does not suppress the alarm: the temperature is still really high.
+- `wt<N>_<component>.json` also holds a sample and quantiles of the training inputs, for drift checks (KS test).
+
+### How the settings were chosen, without the replay period
+Nothing is tuned on 2021–2022. The features and the regressor were chosen by their error in 2020. The alarm settings (smoothing window, load scaling, σ) are chosen by `ml.tune`, which mirrors the real setup inside the training period: fitted on 2016–2017, calibrated on 2018, refitted on 2016–2018, and 2019–2020 scored as if it were the replay. There are no confirmed failures, so faults are injected: from an onset every 60 days a rise grows linearly to +3 °C (gearbox) or +5 °C (bearing) over 14 days and is then held for 14 days.
+
+The rule was fixed before looking at the results: the fastest detection (a missed fault counts as 28 days) among the settings with at most **6 false alarm episodes per turbine per year**, about one every two months. That budget is an operator requirement; change `FALSE_ALARM_BUDGET` in `ml/tune.py` and rerun to choose again. The 6-step alarm, the 70 % clear level and the degradation rule (4 σ for 14 days) were set beforehand and are not tuned.
+
+| On 2019–2020 | Chosen setting | False alarms per turbine-year | Injected faults found | Mean days to alarm |
+|---|---|---|---|---|
+| Gearbox | 1 h, load-scaled, 3 σ | 5.8 | 100 % | 6.2 |
+| Bearing | 6 h, load-scaled, 4.5 σ | 5.9 | 85 % | 15.9 |
+
+On 2019–2020 the degradation rule flagged the WT1 bearing 3.3 % and the WT6 bearing 1.3 % of the time.
+
+### Result on the replay period (test only)
+`ml.evaluate --inject` runs the same fault injection on 2021–2022 with the final models (fitted on 2016–2020). These numbers are a test result; nothing was changed because of them.
+
+| On 2021–2022 | Alarm episodes per turbine-year | Injected faults found | Median days to alarm |
+|---|---|---|---|
+| Gearbox | 18.3 (WT1–5: 11.2, WT6: 54) | 99 % | 2.6–6.1 |
+| Bearing | 4.8 | 88 % | 9.6–19.4 |
+
+- The bearing stays within the budget.
+- The gearbox raises about twice the false alarms it raised on 2019–2020. The 2021–2022 data differs from the training years (drift), and its threshold is low (3 σ), so a small shift gives many alarms.
+- WT6's gearbox is a special case. 49 of its 108 episodes fall in October–December 2022, when its 30-day trend also turns `degrading` (from 2 December 2022). Every model version flagged this, so it may be a real change in the gearbox and not only false alarms. There is no maintenance record to confirm it.
+- A larger gradient boosting model, exponentially weighted power and a 24 h power mean did not lower the error in 2020.
+
+### Retraining
+Retrain only after **confirmed maintenance** that changes the component's normal temperature (oil change, cooler repair, bearing replacement), on data from after that maintenance. Never retrain automatically on recent data: a slowly degrading component would become the new normal and its trend would disappear. scikit-learn is pinned in `requirements.txt` because the models are trained locally and loaded in the twin container; train again after changing it.
+
+The dashboard shows the status and health per component in the current-state table, and for the component chosen at the top: actual vs predicted temperature of one turbine, the health score and the 30-day trend of all turbines.
 
 ## Test it
 

@@ -13,6 +13,9 @@ class Storage:
         )
 
     def write(self, records: list[dict]) -> None:
+        # An empty string field is left out: InfluxDB stores it, but a pivot then puts the next row's value in its
+        # place. A query sees a missing field as "not there", which is what an empty text means.
+        records = [r | {"fields": {k: v for k, v in r["fields"].items() if v != ""}} for r in records]
         if records:
             self._write.write(bucket=self.bucket, record=records, write_precision=WritePrecision.S)
 
