@@ -55,6 +55,13 @@ def meta() -> dict:
     for turbine in turbines:
         learned = params.get(str(turbine["turbine"]), {})
         turbine["power_curve"] = learned.get("power_curve")
+        turbine["models"] = {}
+        for component in COMPONENTS:
+            path = MODELS_DIR / f"wt{turbine['turbine']}_{component}.json"
+            if path.exists():
+                model = json.loads(path.read_text())
+                turbine["models"][component] = {"features": model.get("features"), "train_period": model.get("train_period"),
+                                                "mae": (model.get("validation") or {}).get("mae")}
     return {"turbines": turbines}
 
 
@@ -84,6 +91,11 @@ def model_meta(number: int) -> dict:
 @app.get("/api/turbine/{number}")
 def turbine(number: int, hours: int = Query(24, ge=1, le=MAX_HOURS)) -> dict:
     return influx.turbine(number, newest_step()[0], hours, model_meta(number))
+
+
+@app.get("/api/overview")
+def overview(hours: int = Query(24, ge=1, le=MAX_HOURS)) -> dict:
+    return influx.overview(newest_step()[0], hours)
 
 
 @app.get("/api/stream")

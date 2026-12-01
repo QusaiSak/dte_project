@@ -8,61 +8,176 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <h1>Kelmarsh wind farm</h1>
-      <span class="sub">Live view of 6 wind turbines in Northamptonshire, UK</span>
+  <div class="app">
+  <aside class="sidebar">
+    <div class="wordmark">
+      <span class="wm-name">KELMARSH</span>
+      <span class="wm-sub">wind farm digital twin</span>
     </div>
-    <div class="now">
-      <div id="data-time" class="time">Waiting for the replay</div>
-      <div id="summary" class="summary">&nbsp;</div>
-    </div>
-    <span id="connection" class="connection" role="status">connecting…</span>
-  </header>
+    <div id="connection" class="link-status" role="status">connecting…</div>
+    <nav class="nav" aria-label="Pages">
+      <a href="#/overview" class="nav-item" data-view="overview">Farm</a>
+      <a href="#/alerts" class="nav-item" data-view="alerts">Alerts <span class="count" id="nav-alert-count" hidden></span></a>
+      <a href="#/glossary" class="nav-item" data-view="glossary">Glossary</a>
+    </nav>
+    <div class="side-section">Turbines</div>
+    <div id="side-turbines" class="side-turbines"></div>
+    <p class="side-foot">Kelmarsh SCADA 2016–2022, replayed as if live.<br>Zenodo 10.5281/zenodo.8252025 · CC BY 4.0</p>
+  </aside>
 
-  <section class="attention-panel" aria-labelledby="attention-title">
-    <h2 id="attention-title">What needs attention</h2>
-    <div id="attention" class="attention" aria-live="polite"></div>
-  </section>
+  <main class="page">
+      <section class="view" id="view-overview" aria-label="Farm">
+        <div class="page-title">
+          <h1>Farm</h1>
+          <span id="farm-status" class="status-text">…</span>
+          <span id="data-time" class="page-time"></span>
+        </div>
+        <div class="hero">
+          <section class="card map-card" aria-labelledby="map-title">
+            <div class="card-head">
+              <h2 id="map-title">The farm from above</h2>
+              <span class="hint">north up · click a turbine for details</span>
+            </div>
+            <div id="map"></div>
+            <p id="map-note" class="note" hidden>The map background cannot be loaded (offline). Turbines are drawn to scale.</p>
+            <div class="legend">
+              <div class="legend-states" id="legend-states"></div>
+              <ul>
+                <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8 7.4 1.5h1.2zM8 8l5.6 3.2-.6 1zM8 8l-5.6 3.2.6 1z" fill="currentColor"/></svg> Blades spin while it makes electricity</li>
+                <li><span class="streak" aria-hidden="true"></span> Lines drift with the wind</li>
+                <li><span class="cone" aria-hidden="true"></span> Shadow: less wind behind a turbine</li>
+                <li><span class="badge watch" aria-hidden="true">!</span><span class="badge alarm" aria-hidden="true">!</span> A part is getting warm / too hot</li>
+              </ul>
+            </div>
+          </section>
 
-  <main class="grid">
-    <section class="panel farm-panel" aria-labelledby="farm-title">
-      <h2 id="farm-title">The farm from above <span class="hint">north is up · click a turbine to open its details</span></h2>
-      <div id="map"></div>
-      <p id="map-note" class="note" hidden>The map background cannot be loaded (offline). Turbines are drawn to scale.</p>
-      <div class="legend">
-        <div class="legend-states" id="legend-states"></div>
-        <ul>
-          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8 7.4 1.5h1.2zM8 8l5.6 3.2-.6 1zM8 8l-5.6 3.2.6 1z" fill="currentColor"/></svg> Blades spin while the turbine makes electricity</li>
-          <li><span class="streak" aria-hidden="true"></span> Drifting lines show where the wind blows</li>
-          <li><span class="cone" aria-hidden="true"></span> Shadow: a turbine behind another gets less wind</li>
-          <li><span class="badge watch" aria-hidden="true">!</span><span class="badge alarm" aria-hidden="true">!</span> A part is getting warm / too hot</li>
-        </ul>
-      </div>
-    </section>
+          <aside class="hero-side">
+            <section class="card now-card" aria-labelledby="now-title">
+              <div class="card-head"><h2 id="now-title">Output now</h2></div>
+              <div class="output">
+                <div class="output-value"><b id="kpi-now">–</b> <span>MW</span></div>
+                <div class="output-bar" id="output-bar" aria-hidden="true"><div class="fill"></div><div class="normal"></div></div>
+                <div class="output-scale"><span>0</span><span id="output-max">12.3 MW</span></div>
+              </div>
+              <p id="kpi-now-foot" class="output-foot">&nbsp;</p>
+              <dl class="facts">
+                <div><dt>Energy made</dt><dd id="kpi-energy">–</dd><span id="kpi-energy-foot">&nbsp;</span></div>
+                <div><dt>Available</dt><dd id="kpi-available">–</dd><span id="kpi-available-foot">&nbsp;</span></div>
+                <div><dt>To look at</dt><dd id="kpi-alerts">–</dd><span id="kpi-alerts-foot">&nbsp;</span></div>
+              </dl>
+              <label class="window">Period
+                <select id="window">
+                  <option value="24">last 24 hours</option>
+                  <option value="72">last 3 days</option>
+                  <option value="168">last 7 days</option>
+                </select>
+              </label>
+            </section>
+            <section class="card attention-card" aria-labelledby="attention-title">
+              <div class="card-head"><h2 id="attention-title">Needs attention</h2></div>
+              <div id="attention" class="attention" aria-live="polite"></div>
+            </section>
+          </aside>
+        </div>
 
-    <section class="panel cards-panel" aria-labelledby="cards-title">
-      <h2 id="cards-title">Turbines</h2>
-      <div id="cards" class="cards"></div>
-    </section>
+        <section class="card" aria-labelledby="status-title">
+          <div class="card-head">
+            <h2 id="status-title">Turbines</h2>
+            <span class="hint">click for details</span>
+          </div>
+          <div id="status-list" class="status-grid"></div>
+        </section>
 
-    <details class="panel log-panel">
-      <summary><h2>All events</h2> <span class="hint">the operator's log, the twin's warnings and every change of state, last 30 days</span></summary>
-      <div class="toolbar">
-        <label>Turbine <select id="log-turbine"><option value="">all</option></select></label>
-        <label><input type="checkbox" class="log-kind" value="event" checked> operator log</label>
-        <label><input type="checkbox" class="log-kind" value="warning" checked> twin warnings</label>
-        <label><input type="checkbox" class="log-kind" value="state" checked> changes of state</label>
-        <label><input type="checkbox" id="log-quiet"> include routine messages</label>
-      </div>
-      <div class="table-wrap log-wrap">
-        <table id="log">
-          <thead><tr><th>Time (UTC)</th><th>Turbine</th><th>Type</th><th>Detail</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </details>
+        <section class="card" aria-labelledby="history-title">
+          <div class="card-head">
+            <h2 id="history-title">History</h2>
+            <div class="toggle" id="history-tabs" role="tablist">
+              <button role="tab" data-history="states" aria-selected="true">Operating state</button>
+              <button role="tab" data-history="health" aria-selected="false">Part health (ML)</button>
+            </div>
+          </div>
+          <div class="history-pane" data-pane="states">
+            <div class="legend-states small" id="timeline-legend"></div>
+            <div id="timeline" class="timeline"></div>
+          </div>
+          <div class="history-pane" data-pane="health" hidden>
+            <div class="legend-states small" id="health-legend"></div>
+            <div id="health-timeline" class="timeline"></div>
+            <p class="caption">Each row compares a part's measured temperature with what the model expects. Grey means it was not checked then, for example while the turbine stood still. Click a row to see the details.</p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="farm-power-title">
+          <div class="card-head">
+            <h2 id="farm-power-title">Farm output</h2>
+            <span class="hint">sum of all six · solid: made · dashed: normal for the wind</span>
+          </div>
+          <div class="chart medium"><canvas id="farm-chart" aria-label="Farm power over time"></canvas></div>
+        </section>
+
+        <section class="card" aria-labelledby="table-title">
+          <div class="card-head">
+            <h2 id="table-title">Turbine figures</h2>
+            <span class="hint">click a row for details · click a column to sort</span>
+            <span id="table-note" class="table-note"></span>
+          </div>
+          <div class="table-wrap">
+            <table id="turbine-table" class="data-table">
+              <thead><tr>
+                <th data-key="turbine">Turbine</th>
+                <th data-key="state">Status</th>
+                <th data-key="power" class="num">Now, MW</th>
+                <th data-key="energy" class="num">Energy, MWh</th>
+                <th data-key="available" class="num">Available, %</th>
+                <th data-key="stops" class="num">Stops</th>
+                <th data-key="wind" class="num">Mean wind, m/s</th>
+                <th data-key="gearbox">Gearbox</th>
+                <th data-key="bearing">Generator bearing</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-alerts" hidden aria-labelledby="alerts-title">
+        <div class="page-title">
+          <h1 id="alerts-title">Alerts and events</h1>
+          <p>What needs attention right now, and everything that happened in the last 30 days of data</p>
+        </div>
+        <section class="card">
+          <div class="card-head"><h2>Needs attention now</h2></div>
+          <div id="alerts-list" class="attention tall"></div>
+        </section>
+        <section class="card log-panel">
+          <div class="card-head"><h2>All events</h2><span class="hint">the operator's log, the twin's warnings and every change of state</span></div>
+          <div class="toolbar">
+            <label>Turbine <select id="log-turbine"><option value="">all</option></select></label>
+            <label><input type="checkbox" class="log-kind" value="event" checked> operator log</label>
+            <label><input type="checkbox" class="log-kind" value="warning" checked> twin warnings</label>
+            <label><input type="checkbox" class="log-kind" value="state" checked> changes of state</label>
+            <label><input type="checkbox" id="log-quiet"> include routine messages</label>
+          </div>
+          <div class="table-wrap log-wrap">
+            <table id="log" class="data-table">
+              <thead><tr><th>Time (UTC)</th><th>Turbine</th><th>Type</th><th>Detail</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-glossary" hidden aria-labelledby="glossary-title">
+        <div class="page-title">
+          <h1 id="glossary-title">Glossary</h1>
+          <p>What the words and colours on this dashboard mean</p>
+        </div>
+        <section class="card">
+          <dl id="glossary" class="glossary"></dl>
+        </section>
+      </section>
   </main>
+  </div>
 
   <aside id="drawer" class="drawer" aria-labelledby="detail-title" inert>
     <section class="detail-panel">
@@ -102,6 +217,11 @@
             <p id="temp-sentence" class="sentence">&nbsp;</p>
           </div>
           <div class="chart tall"><canvas id="temp-chart" aria-label="Temperature, measured and predicted by the model"></canvas></div>
+          <div class="ml-inputs">
+            <div class="ml-inputs-title">What the model looks at to predict the temperature</div>
+            <div id="ml-inputs" class="input-chips"></div>
+            <div id="ml-training" class="ml-training">&nbsp;</div>
+          </div>
           <p id="component-caption" class="caption">&nbsp;</p>
         </div>
         <div>

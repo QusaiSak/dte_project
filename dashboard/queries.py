@@ -32,6 +32,21 @@ def with_gaps(points: list[list]) -> list[list]:
     return result
 
 
+RUNNING = {"producing", "idle", "curtailed"}
+DOWN = {"stopped", "fault"}
+
+
+def turbine_summary(rows: list[dict]) -> dict:
+    known = [r for r in rows if r.get("state") not in (None, "no data")]
+    states = [r.get("state") for r in rows]
+    stops = sum(1 for a, b in zip([None] + states, states) if b in DOWN and a not in DOWN)
+    return {
+        "energy_mwh": sum(r["power"] for r in rows if r.get("power") is not None) / 6 / 1000,
+        "available_pct": 100 * sum(r["state"] in RUNNING for r in known) / len(known) if known else None,
+        "stops": stops,
+    }
+
+
 def normal_band(predicted: list[list], power: list[list], model: dict | None) -> list[list]:
     if not model:
         return []
@@ -201,6 +216,44 @@ class Influx:
             }
         result["energy"] = self.energy(number, step)
         return result
+
+    def overview(self, step: datetime, hours: int) -> dict:
+        span = f"range(start: {flux_time(step - timedelta(hours=hours) + STEP)}, stop: {flux_time(step + timedelta(seconds=1))})"
+        per_turbine = {}
+        for r in self.records(f"""
+  |> {span}
+  |> filter(fn: (r) => r._measurement == "state"
+                    and (r._field == "state" or r._field == "power" or r._field == "expected_power"
+                         or r._field == "gearbox_status" or r._field == "gearbox_health"
+                         or r._field == "generator_bearing_status" or r._field == "generator_bearing_health"))
+  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> sort(columns: ["_time"])"""):
+            per_turbine.setdefault(int(r["turbine"]), []).append(r)
+        winds = {}
+        for r in self.records(f"""
+  |> range(start: {flux_time(step - timedelta(hours=hours) + STEP)}, stop: {flux_time(step + STEP)})
+  |> filter(fn: (r) => r._measurement == "sensor" and r._field == "wind_speed")"""):
+            winds.setdefault(int(r["turbine"]), []).append(r["_value"])
+        farm = {}
+        for rows in per_turbine.values():
+            for r in rows:
+                t = ms(r["_time"])
+                power, expected = farm.get(t, (0.0, 0.0))
+                farm[t] = (power + (r.get("power") or 0.0), expected + (r.get("expected_power") or 0.0))
+        hourly = {}
+        for t, (power, _) in farm.items():
+            hourly[t - t % HOUR_MS] = hourly.get(t - t % HOUR_MS, 0.0) + power / 6 / 1000
+        turbines = {}
+        for n, rows in per_turbine.items():
+            turbines[n] = turbine_summary(rows) | {"mean_wind": mean(winds[n]) if winds.get(n) else None}
+        return {
+            "farm": with_gaps([[t, p, e] for t, (p, e) in sorted(farm.items())]),
+            "hourly": sorted([t, v] for t, v in hourly.items()),
+            "states": {n: [[ms(r["_time"]), r.get("state")] for r in rows] for n, rows in per_turbine.items()},
+            "health": {n: {c: [[ms(r["_time"]), r.get(f"{c}_status"), r.get(f"{c}_health")] for r in rows]
+                           for c in COMPONENTS} for n, rows in per_turbine.items()},
+            "turbines": turbines,
+        }
 
     def close(self) -> None:
         self._client.close()
