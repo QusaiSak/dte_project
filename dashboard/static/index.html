@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelmarsh Twin</title>
+  <link rel="stylesheet" href="vendor/leaflet.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Kelmarsh wind farm</h1>
+      <span class="sub">Live view of 6 wind turbines in Northamptonshire, UK</span>
+    </div>
+    <div class="now">
+      <div id="data-time" class="time">Waiting for the replay</div>
+      <div id="summary" class="summary">&nbsp;</div>
+    </div>
+    <span id="connection" class="connection" role="status">connecting…</span>
+  </header>
+
+  <section class="attention-panel" aria-labelledby="attention-title">
+    <h2 id="attention-title">What needs attention</h2>
+    <div id="attention" class="attention" aria-live="polite"></div>
+  </section>
+
+  <main class="grid">
+    <section class="panel farm-panel" aria-labelledby="farm-title">
+      <h2 id="farm-title">The farm from above <span class="hint">north is up · click a turbine to open its details</span></h2>
+      <div id="map"></div>
+      <p id="map-note" class="note" hidden>The map background cannot be loaded (offline). Turbines are drawn to scale.</p>
+      <div class="legend">
+        <div class="legend-states" id="legend-states"></div>
+        <ul>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8 7.4 1.5h1.2zM8 8l5.6 3.2-.6 1zM8 8l-5.6 3.2.6 1z" fill="currentColor"/></svg> Blades spin while the turbine makes electricity</li>
+          <li><span class="streak" aria-hidden="true"></span> Drifting lines show where the wind blows</li>
+          <li><span class="cone" aria-hidden="true"></span> Shadow: a turbine behind another gets less wind</li>
+          <li><span class="badge watch" aria-hidden="true">!</span><span class="badge alarm" aria-hidden="true">!</span> A part is getting warm / too hot</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel cards-panel" aria-labelledby="cards-title">
+      <h2 id="cards-title">Turbines</h2>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <details class="panel log-panel">
+      <summary><h2>All events</h2> <span class="hint">the operator's log, the twin's warnings and every change of state, last 30 days</span></summary>
+      <div class="toolbar">
+        <label>Turbine <select id="log-turbine"><option value="">all</option></select></label>
+        <label><input type="checkbox" class="log-kind" value="event" checked> operator log</label>
+        <label><input type="checkbox" class="log-kind" value="warning" checked> twin warnings</label>
+        <label><input type="checkbox" class="log-kind" value="state" checked> changes of state</label>
+        <label><input type="checkbox" id="log-quiet"> include routine messages</label>
+      </div>
+      <div class="table-wrap log-wrap">
+        <table id="log">
+          <thead><tr><th>Time (UTC)</th><th>Turbine</th><th>Type</th><th>Detail</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-labelledby="detail-title" inert>
+    <section class="detail-panel">
+      <div class="detail-head">
+        <div class="detail-title">
+          <h2 id="detail-title">Turbine 1</h2>
+          <p id="detail-summary" class="sentence one-line">&nbsp;</p>
+        </div>
+        <div class="detail-tools">
+          <label class="window">Show the last
+            <select id="hours">
+              <option value="24">24 hours</option>
+              <option value="72">3 days</option>
+              <option value="168">7 days</option>
+            </select>
+          </label>
+          <button id="drawer-close" class="close" aria-label="Close the turbine details">✕ Close</button>
+        </div>
+      </div>
+      <h3>Live readings</h3>
+      <div id="readings" class="readings"></div>
+      <div class="detail-grid">
+        <div class="ml-check">
+          <div class="ml-head">
+            <span class="ml-badge">Machine-learning check</span>
+            <h3>
+              Is the
+              <span class="segmented" id="component-picker" role="group" aria-label="Part">
+                <button data-component="gearbox" aria-pressed="true">gearbox</button>
+                <button data-component="generator_bearing" aria-pressed="false">generator bearing</button>
+              </span>
+              at a normal temperature?
+            </h3>
+          </div>
+          <div class="ml-verdict">
+            <div class="gap-box"><div id="ml-gap" class="gap">–</div><div id="ml-gap-label" class="gap-label">&nbsp;</div></div>
+            <p id="temp-sentence" class="sentence">&nbsp;</p>
+          </div>
+          <div class="chart tall"><canvas id="temp-chart" aria-label="Temperature, measured and predicted by the model"></canvas></div>
+          <p id="component-caption" class="caption">&nbsp;</p>
+        </div>
+        <div>
+          <h3>Is it making as much electricity as it should?</h3>
+          <p id="curve-sentence" class="sentence">&nbsp;</p>
+          <div class="chart curve"><canvas id="curve-chart" aria-label="Electricity made against wind speed"></canvas></div>
+          <p class="caption">More wind gives more electricity, up to the turbine's maximum. Each dot is one 10-minute reading; the dashed line is what a healthy turbine makes.</p>
+        </div>
+        <div>
+          <h3>What has it been doing?</h3>
+          <p id="power-sentence" class="sentence">&nbsp;</p>
+          <div class="strip" id="state-strip" aria-hidden="true"></div>
+          <div class="chart strip-chart"><canvas id="power-chart" aria-label="Electricity made and expected"></canvas></div>
+          <p class="caption">The coloured bar shows what the turbine was doing over time. The lines show the electricity it made and what was normal for the wind.</p>
+        </div>
+        <div>
+          <h3>Recent events for this turbine</h3>
+          <ul id="turbine-events" class="events"></ul>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <script src="vendor/leaflet.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

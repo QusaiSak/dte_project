@@ -1,6 +1,6 @@
 # Kelmarsh Wind Farm Digital Twin
 
-Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, the twin with its representation model, the component health models, InfluxDB and a Grafana dashboard.
+Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, the twin with its representation model, the component health models, InfluxDB and a web dashboard with a farm map.
 
 ## Setup
 
@@ -28,12 +28,10 @@ docker compose up --build
 A reading with timestamp T is published at wall-clock `t0 + (T − T0) / speed`, with T0 = `REPLAY_START`. At the default speed the full two years take about 29 hours, so choose a shorter window for a demo:
 
 ```bash
-colima start
-docker compose up -d --wait mosquitto
-docker compose exec mosquitto mosquitto_sub -t 'kelmarsh/#' -vcolima start
-docker compose up -d --wait mosquitto
-docker compose exec mosquitto mosquitto_sub -t 'kelmarsh/#' -v
+REPLAY_START=2021-08-12T12:00 REPLAY_END=2021-08-20 REPLAY_SPEED=1200 docker compose up --build -d
 ```
+
+On macOS, start Docker first (for example `colima start`).
 
 To replay again, start from an empty database, because the dashboard follows the newest timestamp stored:
 
@@ -43,11 +41,50 @@ docker compose down -v
 
 ## Dashboard
 
-Open <http://localhost:3000> while the stack runs; no login is needed.
+Open <http://localhost:8000> while the stack runs; no login is needed.
 
-- The panels show the current state as text with its reason, expected power, performance, wakes, temperature margin and suspect signals; power and state for the last 24 hours of replayed data; and a log of events, warnings and state changes.
-- The replayed data is old, so the charts move the latest data to "now". Their time axis is therefore wall-clock time; the **Data time** panel and the log show the real data time. InfluxDB stores the real timestamps.
-- When the replay ends, every turbine turns to "no data", because no more readings arrive.
+The dashboard is a FastAPI service (`dashboard/app.py`) with a plain HTML and JavaScript page (`dashboard/static/`). It reads what the twin stores in InfluxDB. The page holds an open server-sent-events connection (`/api/stream`); the backend checks InfluxDB every 0.5 s and tells the page when a new step, status event or warning is stored, and the page then fetches the new state. So it updates with every replayed step and event.
+
+The page is written for someone without wind-energy knowledge: every value is turned into plain words, and the layout keeps a fixed size, so live updates never move the page.
+
+| Part | What it answers |
+|---|---|
+| Header | Data time, how many turbines make electricity, the farm's total power and roughly how many homes that supplies (an average UK home uses about 2,700 kWh a year) |
+| What needs attention | A fixed-height box with one line per problem: broken down, switched off with the reason, a part getting warm or too hot, a sensor giving odd readings. "Every turbine is running normally" otherwise |
+| The farm from above | The turbines at their real positions on a faded map, north up. Blades spin while a turbine makes electricity, faster at more power. The label gives the state in words. A red or amber `!` marks a part that is too hot or getting warm. A light shadow shows a turbine standing behind another (a wake: it gets less wind). Drifting lines and a compass show where the wind blows, with its direction in words ("from the south-south-west") and its strength on the Beaufort scale ("strong breeze") |
+| Turbine cards | Per turbine, always the same size: state, what it is doing, a power bar (share of its maximum, with a mark at what is normal for this wind), whether that is as expected, and the gearbox and generator bearing as Normal, Getting warm or Too hot, with how many °C they run above or below the model's prediction over the last hour |
+| Turbine detail (click a turbine on the map or a card) | Opens as a panel that slides in from the right (full screen on a phone), so the farm stays visible; the map re-fits so all turbines stay in view. Close it with ✕, Esc or by clicking the same turbine again; clicking another turbine switches the panel. **Live readings:** a tile per sensor (wind speed, electricity, rotor speed, blade angle, facing direction, gearbox, bearing and outside temperature) with its value, a plain-language line and a 24 h sparkline, plus the energy made today and in the last 7 days. **Machine-learning check:** a highlighted panel with the gap between measured and predicted temperature in large type, and a chart with the model's prediction, its normal range as a band and the part above the band in red; the panel turns red during an alarm. Then: is it making as much electricity as it should (power curve), what has it been doing (state bar and power), and its recent events in plain words |
+| All events (folded) | The operator's log, the twin's warnings and every change of state of the last 30 days of data, with the original technical wording; for the fidelity check |
+
+The states in plain words, with the twin's name in brackets as in the legend:
+
+| Shown as | Twin state |
+|---|---|
+| Making electricity | `producing` |
+| Waiting for wind | `idle` |
+| Held back on purpose | `curtailed` |
+| Switched off | `stopped` |
+| Broken down | `fault` |
+| No signal | `no data` |
+
+Health of each part:
+
+| Shown as | When |
+|---|---|
+| Normal | Scored and no anomaly, health score at least 50 |
+| Getting warm | Health score below 50, or the 30-day trend says the part is degrading |
+| Too hot | The model flags an anomaly (threshold chosen by `ml.tune`) |
+| "(last check)" | Not scored at this step (not producing, still warming up, data missing); the last level is kept |
+
+- **The gap in °C** is the mean of measured minus predicted temperature over the last hour, in plain degrees. The alarm itself uses the model's smoothed residual, which is scaled by load (`ml.model`), so the two can differ.
+- **The normal range** is the prediction ± the alarm threshold divided by the load factor for the mean power of the last hour: the same margin the alarm uses. At full load the gearbox margin is about 1 °C, at low load about 2.9 °C. A measured value above the band for a short time is normal; only a lasting rise raises an alarm.
+- **Energy** is the sum of the 10-minute power readings × 1/6 h, from midnight UTC of the data day and over the last 7 days. Missing readings count as zero.
+
+- All times are real data times (UTC), also on the chart axes. Missing values show as "no data", and lines break at gaps.
+- `REPLAY_END` is also passed to the dashboard. After the replay ends it shows a "Replay finished" banner and the farm as it was at the last step, not six turbines with "no data".
+- The map tiles come from OpenStreetMap. Without internet the page draws the turbines to scale on a plain grid and says so; Leaflet and Chart.js are served from `dashboard/static/vendor/`, so the rest works offline.
+- Demo window with real alarms: `REPLAY_START=2022-12-18T12:00 REPLAY_END=2022-12-21 REPLAY_SPEED=1200`. On 19 December the WT6 gearbox and the WT5 generator bearing run several degrees warmer than expected.
+- To run it outside Docker: `INFLUX_URL=http://localhost:8086 .venv/bin/uvicorn dashboard.app:app --port 8000`.
 
 ## Twin
 
@@ -177,7 +214,7 @@ On 2019–2020 the degradation rule flagged the WT1 bearing 3.3 % and the WT6 be
 ### Retraining
 Retrain only after **confirmed maintenance** that changes the component's normal temperature (oil change, cooler repair, bearing replacement), on data from after that maintenance. Never retrain automatically on recent data: a slowly degrading component would become the new normal and its trend would disappear. scikit-learn is pinned in `requirements.txt` because the models are trained locally and loaded in the twin container; train again after changing it.
 
-The dashboard shows the status and health per component in the current-state table, and for the component chosen at the top: actual vs predicted temperature of one turbine, the health score and the 30-day trend of all turbines.
+The dashboard shows the health per component as a level (see Dashboard) on the cards and the map, and for the chosen turbine: measured vs expected temperature with the alarm steps.
 
 ## Test it
 
@@ -208,7 +245,7 @@ REPLAY_START=2021-03-05 REPLAY_END=2021-03-10 REPLAY_SPEED=6000 docker compose u
 docker compose logs -f twin
 ```
 
-Open <http://localhost:3000> and watch it update. The twin log prints 10 `WARNING` lines. `docker compose logs replayer` ends with `Done: 34,620 messages`.
+Open <http://localhost:8000> and watch it update. The twin log prints 10 `WARNING` lines. `docker compose logs replayer` ends with `Done: 34,620 messages`.
 
 Stop everything with `docker compose down -v`.
 
