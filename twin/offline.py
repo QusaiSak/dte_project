@@ -28,7 +28,11 @@ MEASUREMENTS = ["state", "transitions", "warnings", "ml", "farm"]
 
 def run(data_dir: Path, models_dir: Path, start: pd.Timestamp, end: pd.Timestamp) -> dict[str, pd.DataFrame]:
     params_file = models_dir / TWIN_PARAMS.name
-    farm = Farm(TURBINES, load_models(models_dir, TURBINES),
+    models = load_models(models_dir, TURBINES)
+    # The twin predicts one row at a time; a thread pool per prediction costs far more than it saves. Limited after
+    # loading the models, because the limit only reaches thread libraries that are already loaded.
+    threadpool_limits(1)
+    farm = Farm(TURBINES, models,
                 json.loads(params_file.read_text()) if params_file.exists() else None,
                 Layout(json.loads((data_dir / "turbines.json").read_text())))
     warm_start(farm, data_dir, start, EVENT_STATUSES)
@@ -52,8 +56,6 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "data" / "offline")
     args = parser.parse_args()
 
-    # The twin predicts one row at a time; a thread pool per prediction costs far more than it saves.
-    threadpool_limits(1)
     frames = run(args.data, args.models, pd.Timestamp(args.start, tz="UTC"), pd.Timestamp(args.end, tz="UTC"))
     args.out.mkdir(parents=True, exist_ok=True)
     for measurement, df in frames.items():

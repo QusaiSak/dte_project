@@ -91,10 +91,11 @@ def main() -> None:
     if args.speed <= 0:
         parser.error("--speed must be positive")
 
-    # The twin predicts one row at a time; a thread pool per prediction costs far more than it saves.
-    threadpool_limits(1)
     READY_FILE.unlink(missing_ok=True)
     models = load_models(args.models, TURBINES)
+    # The twin predicts one row at a time; a thread pool per prediction costs far more than it saves. Limited after
+    # loading the models, because the limit only reaches thread libraries that are already loaded.
+    threadpool_limits(1)
     missing = [f"WT{t} {c}" for t in TURBINES for c in COMPONENTS if c not in models.get(t, {})]
     if missing:
         print(f"No model for {', '.join(missing)} in {args.models}; their health shows \"no model\". "
