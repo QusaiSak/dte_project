@@ -187,7 +187,7 @@ class Influx:
   |> range(start: {flux_time(step - timedelta(hours=hours))}, stop: {flux_time(step + STEP)})
   |> filter(fn: (r) => r.turbine == "{number}")
   |> filter(fn: (r) => (r._measurement == "sensor" and ({sensors}))
-                    or (r._measurement == "ml" and (r._field == "predicted" or r._field == "anomaly"))
+                    or (r._measurement == "ml" and (r._field == "predicted" or r._field == "scored" or r._field == "anomaly"))
                     or (r._measurement == "state" and ({state_fields})))
   |> sort(columns: ["_time"])"""):
             key = (r["_measurement"], r.get("component"), r["_field"])
@@ -208,9 +208,11 @@ class Influx:
         power = get("sensor", None, "power")
         for component, signal in COMPONENTS.items():
             predicted = get("ml", component, "predicted")
+            # A step below the normal temperature is predicted but not compared, so the chart greys it out.
+            scored = dict(get("ml", component, "scored"))
             result[component] = {
                 "actual": with_gaps(get("sensor", None, signal)),
-                "predicted": with_gaps(predicted),
+                "predicted": with_gaps([[t, p, scored.get(t, True)] for t, p in predicted]),
                 "band": normal_band(predicted, power, (models or {}).get(component)),
                 "anomaly": [t for t, flag in get("ml", component, "anomaly") if flag],
             }
@@ -240,7 +242,11 @@ class Influx:
             for r in rows:
                 t = ms(r["_time"])
                 power, expected = farm.get(t, (0.0, 0.0))
-                farm[t] = (power + (r.get("power") or 0.0), expected + (r.get("expected_power") or 0.0))
+                # Without a wind reading there is no expected power, so the turbine counts as making what is normal;
+                # without a power reading it adds to neither line. Otherwise a gap would open a false shortfall.
+                if (made := r.get("power")) is not None:
+                    normal = r.get("expected_power")
+                    farm[t] = (power + made, expected + (made if normal is None else normal))
         hourly = {}
         for t, (power, _) in farm.items():
             hourly[t - t % HOUR_MS] = hourly.get(t - t % HOUR_MS, 0.0) + power / 6 / 1000

@@ -626,9 +626,14 @@ function initCharts() {
     { label: "", data: [], borderWidth: 0, pointRadius: 0 },
     { label: "Normal range (model)", data: [], borderWidth: 0, pointRadius: 0, fill: "-1", backgroundColor: css("--band") },
     { label: "Hotter than the normal range", data: [], borderWidth: 0, pointRadius: 0, fill: "-1", backgroundColor: css("--hot") },
-    { label: "Model prediction", data: [], borderColor: accent, borderDash: [7, 4], borderWidth: 2.5 },
+    {
+      label: "Model prediction", data: [], borderColor: accent, borderDash: [7, 4], borderWidth: 2.5,
+      segment: { borderColor: (c) => (c.p1.raw.scored === false ? muted : undefined) },
+    },
     { label: "Measured", data: [], borderColor: css("--text"), borderWidth: 1.6 },
     { label: "Alarm", data: [], type: "scatter", backgroundColor: alarm, pointRadius: 4, showLine: false },
+    // Legend entry only: the grey parts of the prediction line.
+    { label: "Prediction, not compared (still warming up)", data: [], borderColor: muted, borderDash: [7, 4], borderWidth: 2.5 },
   ], "°C");
   charts.temp.options.plugins.legend.labels.filter = (item) => item.text !== "";
   charts.farm = timeChart($("#farm-chart"), [
@@ -664,7 +669,7 @@ function renderDetail(live, detail) {
   $("#ml-training").textContent = model
     ? `Trained on ${model.train_period[0].slice(0, 4)}–${Number(model.train_period[1].slice(0, 4)) - 1} data, before the replay period. Typical error on unseen data: ±${num(model.mae, 1)} °C. The brighter inputs are current readings; the others are recent averages, because temperatures follow the load over hours.`
     : "&nbsp;";
-  $("#component-caption").textContent = `${def.about} The model learned from 2016–2020 how warm it normally gets for this weather and workload (dashed line). The blue band is the normal range around it; red shows where the measured temperature rises above it. Only a lasting rise raises an alarm.`;
+  $("#component-caption").textContent = `${def.about} The model learned from 2016–2020 how warm it normally gets for this weather and workload (dashed line; grey where the part is still warming up after a start and is not compared). The blue band is the normal range around it; red shows where the measured temperature rises above it. Only a lasting rise raises an alarm.`;
   if (!t) {
     for (const id of ["#detail-summary", "#curve-sentence", "#temp-sentence", "#power-sentence"]) $(id).innerHTML = "&nbsp;";
     return;
@@ -731,7 +736,7 @@ function renderDetail(live, detail) {
   temp[0].data = comp.band.map(([x, low]) => ({ x, y: low }));
   temp[1].data = comp.band.map(([x, , high]) => ({ x, y: high }));
   temp[2].data = comp.band.map(([x, , high]) => ({ x, y: high == null ? null : Math.max(byTime.get(x) ?? high, high) }));
-  temp[3].data = xy(comp.predicted);
+  temp[3].data = comp.predicted.map(([x, y, scored]) => ({ x, y, scored }));
   temp[4].data = xy(comp.actual);
   temp[5].data = comp.anomaly.filter((x) => byTime.get(x) != null).map((x) => ({ x, y: byTime.get(x) }));
   renderReadings(t, detail, live.step);
