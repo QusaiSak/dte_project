@@ -30,12 +30,12 @@ HOLD_STEPS = 2
 # infers it from power and wind could not be designed or checked without looking at the replay period.
 
 # Temperature margin: how far a temperature is below the highest normal value of training (twin.learn).
-MARGIN_SIGNALS = {"gearbox": "gear_oil_temp", "generator_bearing": "gen_bearing_temp"}
+MARGIN_SIGNALS = {"gearbox": "gear_oil_temp", "gear_bearing": "gear_bearing_temp", "generator_bearing": "gen_bearing_temp"}
 
 # Suspect readings: kept as the current value (they may be real), but warned about and not used by the ML model.
 # A temperature that does not change at all while the turbine produces is a stuck sensor; in training it never
 # stayed the same for more than 3 steps (ambient 13).
-FROZEN_STEPS = {"gear_oil_temp": 6, "gen_bearing_temp": 6, "ambient_temp": 18, "rotor_speed": 6}
+FROZEN_STEPS = {"gear_oil_temp": 6, "gear_bearing_temp": 6, "gen_bearing_temp": 6, "ambient_temp": 18, "rotor_speed": 6}
 FROZEN_MIN_KW = 100.0
 WIND_DEVIATION_WINDOW = timedelta(hours=1)
 WIND_DEVIATION_MIN_STEPS = 4  # steps of the hour the mean deviation needs

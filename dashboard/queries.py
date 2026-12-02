@@ -8,9 +8,9 @@ EPOCH = datetime(2015, 1, 1, tzinfo=timezone.utc)
 STEP = timedelta(minutes=10)
 GAP = timedelta(minutes=20)
 HOUR_MS = 3600 * 1000
-COMPONENTS = {"gearbox": "gear_oil_temp", "generator_bearing": "gen_bearing_temp"}
+COMPONENTS = {"gearbox": "gear_oil_temp", "gear_bearing": "gear_bearing_temp", "generator_bearing": "gen_bearing_temp"}
 SIGNALS = ["wind_speed", "power", "rotor_speed", "pitch_angle", "nacelle_direction", "gear_oil_temp",
-           "gen_bearing_temp", "ambient_temp"]
+           "gear_bearing_temp", "gen_bearing_temp", "ambient_temp"]
 TURBINE_FIELDS = ["power", "expected_power", "state"]
 QUIET_STATUSES = ["Informational", "Communication"]
 
@@ -225,6 +225,7 @@ class Influx:
   |> filter(fn: (r) => r._measurement == "state"
                     and (r._field == "state" or r._field == "power" or r._field == "expected_power"
                          or r._field == "gearbox_status" or r._field == "gearbox_health"
+                         or r._field == "gear_bearing_status" or r._field == "gear_bearing_health"
                          or r._field == "generator_bearing_status" or r._field == "generator_bearing_health"))
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
   |> sort(columns: ["_time"])"""):

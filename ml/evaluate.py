@@ -26,7 +26,7 @@ from ml.model import (BASE_INPUTS, COMPONENTS, DEGRADATION_TREND, FEATURES, MODE
                       NormalBehaviourModel, add_history, load_models, producing, stop_mask)
 from preprocessing.config import OUT_DIR, PERIODS, TURBINES, VALID_RANGES
 
-INJECTED_RISE = {"gearbox": 3.0, "generator_bearing": 5.0}  # °C the injected fault reaches after RAMP_DAYS
+INJECTED_RISE = {"gearbox": 3.0, "gear_bearing": 5.0, "generator_bearing": 5.0}  # °C the injected fault reaches after RAMP_DAYS
 RAMP_DAYS = 14
 HOLD_DAYS = 14  # the rise is held this long after the ramp; not found by then counts as missed
 LEAD_DAYS = 35  # scored before each onset, so the 30-day trend is filled as in a running twin
@@ -131,7 +131,9 @@ def summary(df: pd.DataFrame) -> dict:
         "scored_rows": len(scored),
         "below_normal_rows": int((~df["scored"]).sum()),
         "mae": round(float(scored["residual"].abs().mean()), 3),
+        "rmse": round(float(np.sqrt((scored["residual"] ** 2).mean())), 3),
         "bias": round(float(scored["residual"].mean()), 3),
+        "r2": round(float(1 - (scored["residual"] ** 2).sum() / ((scored["actual"] - scored["actual"].mean()) ** 2).sum()), 3),
         "anomalous_pct": round(float(scored["anomaly"].mean() * 100), 3),
         "unusual_inputs_pct": round(float(scored["unusual_inputs"].mean() * 100), 3),
         "degrading_pct": round(float(scored["degrading"].mean() * 100), 2),

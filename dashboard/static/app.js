@@ -7,11 +7,15 @@ const HOME_KW = 2700 / 8760;
 const HOME_KWH_PER_DAY = 2700 / 365;
 const COMPONENTS = {
   gearbox: {
-    name: "Gearbox", lower: "gearbox",
+    name: "Gearbox", lower: "gearbox", short: "Gearbox",
     about: "The gearbox turns the slow rotor into the fast spin the generator needs.",
   },
+  gear_bearing: {
+    name: "Gearbox bearing", lower: "gearbox bearing", short: "Gear bearing",
+    about: "The gearbox bearing carries the fast gearbox shaft that drives the generator.",
+  },
   generator_bearing: {
-    name: "Generator bearing", lower: "generator bearing",
+    name: "Generator bearing", lower: "generator bearing", short: "Gen. bearing",
     about: "The generator bearing lets the generator shaft spin smoothly.",
   },
 };
@@ -30,7 +34,8 @@ const SIGNALS = {
   pitch_angle: "blade angle sensor",
   nacelle_direction: "direction sensor",
   gear_oil_temp: "gearbox thermometer",
-  gen_bearing_temp: "bearing thermometer",
+  gear_bearing_temp: "gearbox bearing thermometer",
+  gen_bearing_temp: "generator bearing thermometer",
   ambient_temp: "outside thermometer",
 };
 const LEVELS = { alarm: "Too hot", watch: "Getting warm", healthy: "Normal", none: "Not checked" };
@@ -63,6 +68,7 @@ const GLOSSARY = [
   ["No signal", "No readings have arrived for 30 minutes, so the twin does not know what the turbine is doing (no data).", "--nodata"],
   ["Parts we watch"],
   ["Gearbox", "Turns the slow spin of the blades into the fast spin the generator needs. Worn gears get warmer before they fail."],
+  ["Gearbox bearing", "Carries the fast gearbox shaft that drives the generator. A worn or badly oiled bearing runs warmer."],
   ["Generator bearing", "Lets the generator shaft spin smoothly. A damaged bearing runs warmer because of extra friction."],
   ["Machine-learning check"],
   ["Model prediction", "For every 10 minutes, a model trained on 2016–2020 data predicts how warm a part should be for the current weather and workload."],
@@ -266,7 +272,7 @@ function renderStatusList(live) {
     const level = worst(Object.keys(COMPONENTS).map((c) => health(t, c).level));
     const chips = Object.entries(COMPONENTS).map(([c, def]) => {
       const h = health(t, c);
-      return `<span class="part-chip ${h.current ? h.level : "none"}" title="${esc(h.current ? `${def.name}: ${h.word}` : `${def.name}: not checked now, ${whyNotChecked(h.why, def.lower)}`)}">${c === "gearbox" ? "Gearbox" : "Bearing"} · ${h.current ? h.word : "not checked"}</span>`;
+      return `<span class="part-chip ${h.current ? h.level : "none"}" title="${esc(h.current ? `${def.name}: ${h.word}` : `${def.name}: not checked now, ${whyNotChecked(h.why, def.lower)}`)}">${def.short} · ${h.current ? h.word : "not checked"}</span>`;
     }).join("");
     return `<button class="status-tile${view.open && t.turbine === view.turbine ? " selected" : ""}" data-turbine="${t.turbine}" style="--state:var(${stateInfo(t.state).color})">
       <span class="tile-top"><span class="tile-num">Turbine<b>${t.turbine}</b></span>${level === "alarm" || level === "watch" ? `<span class="badge ${level}">!</span>` : ""}</span>
@@ -320,7 +326,7 @@ function renderTimelines(live, ov) {
   $("#health-timeline").innerHTML = meta.turbines.map(({ turbine: n }) => Object.entries(COMPONENTS).map(([c, def]) => {
     const points = ((ov.health[n] || {})[c] || []).map(([t, status, score]) => [t, healthLevel(status, score)]);
     return `<div class="tl-row" data-turbine="${n}" data-component="${c}">
-      <div class="tl-name">Turbine ${n} <span>${def.name === "Gearbox" ? "gearbox" : "bearing"}</span></div>
+      <div class="tl-name">Turbine ${n} <span>${def.lower}</span></div>
       <div class="tl-strip">${stripHtml(points, start, end, (l) => ({ cls: `lvl-${l}` }), (l) => `${def.name}: ${LEVELS[l]}`)}</div>
     </div>`;
   }).join("")).join(`<div class="tl-gap"></div>`) + axisHtml(start, end);
@@ -343,7 +349,7 @@ function tableRows(live, ov) {
     return {
       turbine: t.turbine, state: stateInfo(t.state).word, color: stateInfo(t.state).color,
       power: t.power == null ? null : t.power / 1000, energy: s.energy_mwh ?? null, available: s.available_pct ?? null,
-      stops: s.stops ?? null, wind: s.mean_wind ?? null, gearbox: levels.gearbox, bearing: levels.generator_bearing,
+      stops: s.stops ?? null, wind: s.mean_wind ?? null, ...levels,
     };
   });
 }
@@ -351,11 +357,11 @@ function tableRows(live, ov) {
 function renderTable(live, ov) {
   const body = $("#turbine-table tbody");
   if (!live) {
-    body.innerHTML = `<tr><td colspan="9" class="empty">Waiting for the replay to start…</td></tr>`;
+    body.innerHTML = `<tr><td colspan="${7 + Object.keys(COMPONENTS).length}" class="empty">Waiting for the replay to start…</td></tr>`;
     return;
   }
   const order = { alarm: 0, watch: 1, healthy: 2, none: 3 };
-  const value = (r, key) => (key === "gearbox" || key === "bearing" ? order[r[key].level] : r[key]);
+  const value = (r, key) => (key in COMPONENTS ? order[r[key].level] : r[key]);
   const rows = tableRows(live, ov).sort((a, b) => {
     const x = value(a, view.sort.key), y = value(b, view.sort.key);
     if (x == null) return 1;
@@ -374,8 +380,7 @@ function renderTable(live, ov) {
       <td class="num${r.available != null && r.available === lowest && lowest < 99 ? " low" : ""}">${cell(r.available, 1)}</td>
       <td class="num">${cell(r.stops, 0)}</td>
       <td class="num">${cell(r.wind, 1)}</td>
-      <td>${part(r.gearbox)}</td>
-      <td>${part(r.bearing)}</td>
+      ${Object.keys(COMPONENTS).map((c) => `<td>${part(r[c])}</td>`).join("")}
     </tr>`).join("");
   document.querySelectorAll("#turbine-table th[data-key]").forEach((th) => {
     th.classList.toggle("sorted", th.dataset.key === view.sort.key);
@@ -763,7 +768,8 @@ const READINGS = [
     sub: (v) => (v >= 60 ? "Turned out of the wind (parked)" : v >= 3 ? "Partly turned out of the wind" : "Facing the wind fully") },
   { key: "nacelle_direction", name: "Facing", value: (v) => `${num(v)}°`, sub: (v) => `Faces the ${direction(v)}` },
   { key: "gear_oil_temp", name: "Gearbox temperature", value: (v) => `${num(v, 1)} °C`, component: "gearbox" },
-  { key: "gen_bearing_temp", name: "Bearing temperature", value: (v) => `${num(v, 1)} °C`, component: "generator_bearing" },
+  { key: "gear_bearing_temp", name: "Gearbox bearing temperature", value: (v) => `${num(v, 1)} °C`, component: "gear_bearing" },
+  { key: "gen_bearing_temp", name: "Generator bearing temperature", value: (v) => `${num(v, 1)} °C`, component: "generator_bearing" },
   { key: "ambient_temp", name: "Outside temperature", value: (v) => `${num(v, 1)} °C`, sub: () => "Air around the turbine" },
 ];
 
