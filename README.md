@@ -27,14 +27,31 @@ docker compose up --build
 
 Open <http://localhost:8000>.
 
-The first run starts the one-off `setup` service, which builds what the twin needs and then exits; the other services wait for it:
+The first run starts the one-off `setup` service, which runs [`setup/run.sh`](setup/run.sh) to build what the twin needs and then exits; the other services wait for it:
 
 1. downloads the data from Zenodo into `kelmarsh/` with `download_kelmarsh.sh` (MD5-checked, resumable),
 2. cleans it into Parquet in `data/processed/` (`preprocessing.run`),
 3. trains the 18 models into `data/models/` (`ml.train`),
 4. learns the power curve and limits into `data/models/twin.json` (`twin.learn`).
 
-Apart from the download (about 2.3 GB of zips, 6.3 GB unzipped), steps 2–4 take about a minute. Each step is skipped when its output already exists, so later runs start in seconds. To rebuild a step, delete its output folder. If the download is interrupted, run the command again.
+Apart from the download (about 2.3 GB of zips, 6.3 GB unzipped), steps 2–4 take about a minute. `setup` runs on every `docker compose up`, but each step is skipped when its output already exists, so later runs start in seconds. In the log, `setup exited with code 0` means it finished; it is not an error.
+
+To run only the setup, for example to download and train before a demo:
+
+```bash
+docker compose run --rm --build setup
+```
+
+| Step | Skipped when | To rebuild, delete |
+|---|---|---|
+| Download | `kelmarsh/Kelmarsh_SCADA_2022_*` exists (or step 2 is skipped) | `kelmarsh/` |
+| Preprocessing | `data/processed/scada/*.parquet` exists | `data/processed/` |
+| Training | `data/models/wt*_*.joblib` exists | `data/models/wt*_*.joblib` |
+| Power curve | `data/models/twin.json` exists | `data/models/twin.json` |
+
+Deleting `data/processed/` does not retrain the models; delete their files too. `docker compose down -v` only empties InfluxDB, never `kelmarsh/` or `data/`.
+
+If `setup` fails, the other services do not start; see why with `docker compose logs setup`. An interrupted download resumes when you run the command again.
 
 A demo window with real alarms (WT6 gearbox and WT5 generator bearing on 19 December 2022), about 4 minutes:
 
@@ -77,6 +94,13 @@ python -m venv .venv
 .venv/bin/python -m twin.offline                  # the twin over 2021–2022 without MQTT (about 16–26 min)
 .venv/bin/python validation/fidelity.py           # states and alerts vs the status log
 .venv/bin/python validation/drift.py              # residual drift and KS test of the inputs
+```
+
+The download, `preprocessing.run`, `ml.train` and `twin.learn` lines are what `setup/run.sh` does. To run that script without Docker, with the same skip rules, start it from the repository root with the virtual environment active:
+
+```bash
+source .venv/bin/activate
+bash setup/run.sh
 ```
 
 `ml.tune` only reports; the chosen settings are fixed in `ml/model.py`, so `ml.train` gives the same models without it. Each step is described in its section below; the validation results are written to `validation/outputs/`.
