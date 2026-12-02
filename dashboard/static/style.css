@@ -326,7 +326,7 @@ select { background: var(--raised); border: 1px solid var(--border); border-radi
   border-top: 3px solid var(--state);
   cursor: pointer;
   text-align: left;
-  height: 138px;
+  height: 160px;
   width: 100%;
   min-width: 0;
 }

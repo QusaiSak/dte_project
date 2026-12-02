@@ -1,23 +1,3 @@
-"""
-Member A - Fidelity validation of the Kelmarsh digital twin.
-
-Compares what the offline twin inferred with what the operator logged:
-
-  twin side      data/offline/state.parquet     (python -m twin.offline)
-                 data/offline/warnings.parquet
-  operator side  data/processed/status/wt<N>.parquet   (python -m preprocessing.run)
-
-Outputs (validation/outputs/fidelity/):
-  agreement_overall.csv, agreement_by_turbine.csv, agreement_by_state.csv
-  confusion_matrix_counts.csv, confusion_matrix_pct.csv, confusion_matrix.png
-  alerts_by_kind.csv, operator_warnings_by_message.csv
-  mismatch_types.csv, mismatch_episodes.csv
-  summary.md   <- key numbers and limitations, for the report
-
-Usage:
-  python validation/fidelity.py
-  python validation/fidelity.py --offline data/offline_2021 data/offline_2022
-"""
 from __future__ import annotations
 
 import argparse

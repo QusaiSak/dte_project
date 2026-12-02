@@ -1,5 +1,5 @@
 scope,steps,agree_pct
-all steps,77760,99.74
-excluding ±20 min of event boundaries,76885,100.0
-event-driven (fault/stopped/curtailed),7263,98.88
-inferred by twin (no event / no data),70497,99.83
+all steps,630720,97.43
+excluding ±20 min of event boundaries,622363,97.74
+event-driven (fault/stopped/curtailed),32825,97.61
+inferred by twin (no event / no data),597895,97.42
