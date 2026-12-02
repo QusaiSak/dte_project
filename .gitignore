@@ -2,10 +2,8 @@ kelmarsh/
 data/
 .venv/
 __pycache__/
-.pytest_cache/
 .DS_Store
 Claude.md
-tests
 screenshots/
 Kelmarsh_Digital_Twin.*
 PROJECT_EXPLAINED.md
