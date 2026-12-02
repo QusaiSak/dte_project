@@ -228,6 +228,33 @@ Retrain only after **confirmed maintenance** that changes the component's normal
 
 The dashboard shows the health per component as a level (see Dashboard) on the cards and the map, and for the chosen turbine: measured vs expected temperature with the alarm steps.
 
+## Validation
+
+Both checks run on the replay period only and write their tables, plots and a `summary.md` for the report into `validation/outputs/`. They need matplotlib for the plots (`.venv/bin/pip install matplotlib`; without it the PNGs are skipped); it is not in `requirements.txt`, so the Docker images stay small.
+
+```bash
+.venv/bin/python -m twin.offline                 # the twin over 2021–2022 without MQTT, into data/offline/ (about 16 min)
+.venv/bin/python validation/fidelity.py          # twin states and alerts vs the operator's status log
+.venv/bin/python validation/drift.py             # residual drift and KS test of the inputs (about 15 s)
+```
+
+### Fidelity (`validation/fidelity.py`)
+Compares the state the twin inferred at every 10-minute step with the state the operator's status log implies (a `Stop` with *Forced outage* → `fault`, any other `Stop` → `stopped`, `Curtailment` → `curtailed`, `Communication` → `no data`, no event → `producing` or `idle`). It reports agreement overall, per turbine and per state, a confusion matrix, the mismatch episodes with their reasons, and how many twin alerts fall within ±30 min of an operator `Warning` (and the reverse). The states set directly from events agree by construction; the informative part is the steps without an event, where the twin decides from power and wind. The component alarms are compared with the log by `ml.fidelity` (see ML).
+
+Result on 2021–2022 (630,720 steps): **97.4 %** of the steps agree.
+- **Steps without an event:** the twin shows `producing` or `idle` in 99.8 %. These states are inferred from power and wind alone, so this is the informative number.
+- **Event-driven states:** `fault` 97.7 %, `stopped` 97.4 %, `curtailed` 99.9 %. They are set from the events themselves, so they agree by construction; the misses are steps at the edges of short events.
+- **Largest mismatch:** steps during an operator `Communication` event, mapped to `no data`, which the twin shows only 1.2 % of the time. Most of them are the June 2021 gap: pitch, gear oil and ambient temperature are missing then, but power and wind speed still arrive, so the twin rightly keeps showing the state from power. A `Communication` event is a lost link in the operator's monitoring, not missing power data, so this mismatch comes from the mapping, not from the twin.
+- **Alerts:** 24 % of the twin's 179 sensor alerts fall within ±30 min of an operator `Warning`, and 4.8 % of the 1,714 operator warnings have a twin alert. They measure different things (sensor readings vs controller messages). All 11 out-of-range pitch readings fall within 30 min of an operator warning (they happen during manual stops and tests).
+
+### Drift (`validation/drift.py`)
+- **Residual drift:** the 30-day rolling mean of measured minus predicted temperature, per turbine and component, against the model's own `trend_threshold` (the limit the twin uses for *degrading*).
+- **Input drift:** a two-sample KS test of each model input, per calendar quarter, replay against the same quarter of 2016–2020. With this many rows every p-value is tiny, so a quarter counts as drifted only when its D is larger than that of every training year against the other training years.
+
+Result on 2021–2022: the inputs drift on all six turbines in the same quarters (a cold spring 2021, calmer summers in 2021 and 2022, a warm autumn 2022), so the conditions changed, not the turbines. The residuals stay within their limits on most components; the exceptions are single turbines: the WT5 (32 % of days) and WT3 (21 %) gearbox bearings and the WT6 gearbox (11 %, mostly from November 2022), the same components the twin marks as *degrading*.
+
+**Handling drift:** the twin monitors it live (`trend_7d`, `trend_30d`, *degrading*, *unusual conditions*). Retrain after confirmed maintenance, on data from after it; a scheduled (e.g. yearly) retraining on the full history only where the drift is explained by the conditions. Never retrain automatically on recent data, which would hide a degrading component (see Retraining).
+
 ## Test it
 
 Unit tests:

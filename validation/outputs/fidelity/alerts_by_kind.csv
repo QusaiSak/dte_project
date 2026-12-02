@@ -1,0 +1,5 @@
+kind,signal,alerts,matched,matched_pct
+suspect,wind_speed,160,30,18.8
+out of range,pitch_angle,11,11,100.0
+suspect,rotor_speed,5,1,20.0
+suspect,power,3,0,0.0
