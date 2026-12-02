@@ -3,6 +3,8 @@ pyarrow>=16
 pytest>=8
 paho-mqtt>=2.1
 influxdb-client>=1.49
+fastapi>=0.115
+uvicorn>=0.32
 # Pinned: models are trained locally and loaded in the twin container, which must use the same version.
 scikit-learn==1.7.2
 joblib>=1.4

@@ -17,6 +17,9 @@ SIGNALS = {
     "Nacelle position (°)": "nacelle_direction",
     "Gear oil temperature (°C)": "gear_oil_temp",
     "Generator bearing front temperature (°C)": "gen_bearing_temp",
+    # The gearbox's front bearing: it reads ~84 °C when the log has "High temp. gear bearing 1" (WT6, 2021).
+    # "Rotor bearing temp" is the main bearing (~28 °C).
+    "Front bearing temperature (°C)": "gear_bearing_temp",
     "Nacelle ambient temperature (°C)": "ambient_temp",
 }
 SIGNAL_NAMES = list(SIGNALS.values())
@@ -34,6 +37,7 @@ VALID_RANGES = {
     "nacelle_direction": (0.0, 360.0),
     "gear_oil_temp": (-30.0, 100.0),
     "gen_bearing_temp": (-30.0, 120.0),
+    "gear_bearing_temp": (-30.0, 120.0),
     "ambient_temp": (-30.0, 50.0),
 }
 
