@@ -28,12 +28,23 @@ services:
       timeout: 5s
       retries: 20
 
+  setup:
+    # One-off: downloads, preprocesses and trains when data/ is empty, then exits. Skips what already exists.
+    build:
+      context: .
+      dockerfile: setup/Dockerfile
+    volumes:
+      - ./kelmarsh:/app/kelmarsh
+      - ./data:/app/data
+
   twin:
     build:
       context: .
       dockerfile: twin/Dockerfile
     init: true
     depends_on:
+      setup:
+        condition: service_completed_successfully
       mosquitto:
         condition: service_healthy
       influxdb:
@@ -64,6 +75,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
+      setup:
+        condition: service_completed_successfully
       influxdb:
         condition: service_healthy
     environment:
@@ -82,6 +95,8 @@ services:
       dockerfile: replayer/Dockerfile
     init: true
     depends_on:
+      setup:
+        condition: service_completed_successfully
       mosquitto:
         condition: service_healthy
       twin:
