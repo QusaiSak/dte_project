@@ -1,0 +1,11 @@
+state,steps,agree_pct,view
+fault,1084.0,98.62,operator (recall)
+stopped,6179.0,98.93,operator (recall)
+no data,48.0,41.67,operator (recall)
+no event,70449.0,99.87,operator (recall)
+fault,1084.0,98.62,twin (precision)
+stopped (event),6159.0,98.91,twin (precision)
+stopped (inferred),43.0,48.84,twin (precision)
+no data,20.0,100.0,twin (precision)
+idle,6319.0,99.67,twin (precision)
+producing,64135.0,99.88,twin (precision)

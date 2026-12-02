@@ -1,0 +1,187 @@
+type,turbine,start,end,steps,reason,event_start,event_end,event_status,event_message,event_iec,hours
+operator: fault | twin: producing,1,2021-03-08 17:10:00+00:00,2021-03-08 17:10:00+00:00,1,,2021-03-07 23:29:41+00:00,2021-03-08 17:12:46+00:00,Stop,Safety chain open,Forced outage,0.17
+operator: fault | twin: producing,2,2021-03-09 11:20:00+00:00,2021-03-09 11:20:00+00:00,1,,2021-03-09 11:11:25+00:00,2021-03-09 11:20:21+00:00,Stop,Implausible gear speed,Forced outage,0.17
+operator: fault | twin: producing,3,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,,2021-02-02 16:16:51+00:00,2021-02-02 16:32:47+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: producing,4,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,,2021-02-02 16:25:11+00:00,2021-02-02 16:33:46+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: producing,4,2021-03-11 02:30:00+00:00,2021-03-11 02:30:00+00:00,1,,2021-03-11 02:19:46+00:00,2021-03-11 02:35:24+00:00,Stop,Tower oscillation X level 2,Forced outage,0.17
+operator: fault | twin: producing,5,2021-03-11 05:20:00+00:00,2021-03-11 05:20:00+00:00,1,,2021-03-11 05:07:23+00:00,2021-03-11 05:21:56+00:00,Stop,Tower oscillation Y level 1,Forced outage,0.17
+operator: fault | twin: producing,6,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,,2021-02-02 16:17:37+00:00,2021-02-02 16:31:13+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: stopped (event),1,2021-02-02 16:10:00+00:00,2021-02-02 16:10:00+00:00,1,Stop event (grid): Timeout ready for connection,2021-02-02 16:08:13+00:00,2021-02-02 16:10:13+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: stopped (event),6,2021-01-18 14:40:00+00:00,2021-01-18 14:40:00+00:00,1,Stop event: Battery test,2021-01-17 06:30:19+00:00,2021-01-18 14:44:31+00:00,Stop,Pitch too slow BP180,Forced outage,0.17
+operator: fault | twin: stopped (event),6,2021-02-08 13:50:00+00:00,2021-02-08 13:50:00+00:00,1,Stop event: Manual stop - on site,2021-02-05 08:46:16+00:00,2021-02-08 13:56:12+00:00,Stop,Max. drivetrain oscillations,Forced outage,0.17
+operator: fault | twin: stopped (inferred),1,2021-03-11 06:10:00+00:00,2021-03-11 06:10:00+00:00,1,no power at # m/s; no event logged,2021-03-11 05:59:06+00:00,2021-03-11 06:19:27+00:00,Stop,Tower oscillation Y level 1,Forced outage,0.17
+operator: fault | twin: stopped (inferred),2,2021-02-02 16:20:00+00:00,2021-02-02 16:20:00+00:00,1,no power at # m/s; no event logged,2021-02-02 16:05:09+00:00,2021-02-02 16:27:45+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: stopped (inferred),3,2021-03-11 03:00:00+00:00,2021-03-11 03:00:00+00:00,1,no power at # m/s; no event logged,2021-03-11 02:55:46+00:00,2021-03-11 03:06:25+00:00,Stop,Tower oscillation X level 1,Forced outage,0.17
+operator: fault | twin: stopped (inferred),5,2021-02-02 16:20:00+00:00,2021-02-02 16:20:00+00:00,1,no power at # m/s; no event logged,2021-02-02 16:16:40+00:00,2021-02-02 16:29:28+00:00,Stop,Frequency converter not ready,Forced outage,0.17
+operator: fault | twin: stopped (inferred),5,2021-03-15 15:40:00+00:00,2021-03-15 15:40:00+00:00,1,no power at # m/s; no event logged,2021-03-13 13:36:37+00:00,2021-03-15 15:44:56+00:00,Stop,Pitch too slow BP180,Forced outage,0.17
+operator: no data | twin: producing,1,2021-01-03 22:30:00+00:00,2021-01-03 23:30:00+00:00,7,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,1.17
+operator: no data | twin: producing,2,2021-01-03 22:30:00+00:00,2021-01-03 22:40:00+00:00,2,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.33
+operator: no data | twin: producing,2,2021-01-03 23:30:00+00:00,2021-01-03 23:30:00+00:00,1,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.17
+operator: no data | twin: producing,3,2021-01-01 09:50:00+00:00,2021-01-01 10:10:00+00:00,3,,2021-01-01 09:47:28+00:00,2021-01-01 10:13:58+00:00,Communication,Data communication unavailable,,0.5
+operator: no data | twin: producing,3,2021-01-03 22:30:00+00:00,2021-01-03 22:40:00+00:00,2,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.33
+operator: no data | twin: producing,3,2021-01-03 23:30:00+00:00,2021-01-03 23:30:00+00:00,1,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.17
+operator: no data | twin: producing,4,2021-01-03 22:30:00+00:00,2021-01-03 22:40:00+00:00,2,,2021-01-03 22:20:25+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.33
+operator: no data | twin: producing,4,2021-01-03 23:30:00+00:00,2021-01-03 23:30:00+00:00,1,,2021-01-03 22:20:25+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.17
+operator: no data | twin: producing,5,2021-01-03 22:30:00+00:00,2021-01-03 22:40:00+00:00,2,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.33
+operator: no data | twin: producing,5,2021-01-03 23:30:00+00:00,2021-01-03 23:30:00+00:00,1,,2021-01-03 22:20:51+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.17
+operator: no data | twin: producing,6,2021-01-01 09:50:00+00:00,2021-01-01 10:10:00+00:00,3,,2021-01-01 09:47:28+00:00,2021-01-01 10:13:58+00:00,Communication,Data communication unavailable,,0.5
+operator: no data | twin: producing,6,2021-01-03 22:30:00+00:00,2021-01-03 22:40:00+00:00,2,,2021-01-03 22:20:24+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.33
+operator: no data | twin: producing,6,2021-01-03 23:30:00+00:00,2021-01-03 23:30:00+00:00,1,,2021-01-03 22:20:24+00:00,2021-01-03 23:34:02+00:00,Communication,Data communication unavailable,,0.17
+operator: no event | twin: fault,1,2021-03-07 23:20:00+00:00,2021-03-07 23:20:00+00:00,1,Stop event: Safety chain open,,,,,,0.17
+operator: no event | twin: fault,1,2021-03-11 05:50:00+00:00,2021-03-11 05:50:00+00:00,1,Stop event: Tower oscillation Y level #,,,,,,0.17
+operator: no event | twin: fault,2,2021-02-02 16:00:00+00:00,2021-02-02 16:00:00+00:00,1,Stop event: Frequency converter not ready,,,,,,0.17
+operator: no event | twin: fault,2,2021-03-09 11:10:00+00:00,2021-03-09 11:10:00+00:00,1,Stop event: Implausible gear speed,,,,,,0.17
+operator: no event | twin: fault,3,2021-03-11 02:50:00+00:00,2021-03-11 02:50:00+00:00,1,Stop event: Tower oscillation X level #,,,,,,0.17
+operator: no event | twin: fault,4,2021-02-02 16:20:00+00:00,2021-02-02 16:20:00+00:00,1,Stop event: Frequency converter not ready,,,,,,0.17
+operator: no event | twin: fault,4,2021-03-11 02:10:00+00:00,2021-03-11 02:10:00+00:00,1,Stop event: Tower oscillation X level #,,,,,,0.17
+operator: no event | twin: fault,5,2021-03-11 05:00:00+00:00,2021-03-11 05:00:00+00:00,1,Stop event: Tower oscillation Y level #,,,,,,0.17
+operator: no event | twin: fault,5,2021-03-13 13:30:00+00:00,2021-03-13 13:30:00+00:00,1,Stop event: Pitch too slow BP#,,,,,,0.17
+operator: no event | twin: fault,6,2021-01-17 06:30:00+00:00,2021-01-17 06:30:00+00:00,1,Stop event: Pitch too slow BP#,,,,,,0.17
+operator: no event | twin: fault,6,2021-02-05 08:40:00+00:00,2021-02-05 08:40:00+00:00,1,Stop event: Max. drivetrain oscillations,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-01-02 14:00:00+00:00,2021-01-02 14:00:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-01-09 18:30:00+00:00,2021-01-09 18:30:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-01-24 05:40:00+00:00,2021-01-24 05:40:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-01-24 16:50:00+00:00,2021-01-24 16:50:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-01-27 19:50:00+00:00,2021-01-27 19:50:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-02-01 14:30:00+00:00,2021-02-01 14:30:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-02-05 08:10:00+00:00,2021-02-05 08:10:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-03-05 12:00:00+00:00,2021-03-05 12:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-03-05 13:00:00+00:00,2021-03-05 13:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-03-05 17:30:00+00:00,2021-03-05 17:30:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-03-06 09:50:00+00:00,2021-03-06 09:50:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),1,2021-03-07 07:40:00+00:00,2021-03-07 07:40:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-01-09 18:00:00+00:00,2021-01-09 18:00:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-01-14 16:00:00+00:00,2021-01-14 16:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-01-27 16:00:00+00:00,2021-01-27 16:00:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-01-29 10:00:00+00:00,2021-01-29 10:00:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-02-01 00:30:00+00:00,2021-02-01 00:30:00+00:00,1,Stop event (environment): Icing (stop),,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-02-10 06:10:00+00:00,2021-02-10 06:10:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-05 22:30:00+00:00,2021-03-05 22:30:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-07 13:40:00+00:00,2021-03-07 13:40:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-07 18:00:00+00:00,2021-03-07 18:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-08 07:40:00+00:00,2021-03-08 07:40:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-08 17:20:00+00:00,2021-03-08 17:20:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-09 08:20:00+00:00,2021-03-09 08:20:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-21 21:50:00+00:00,2021-03-21 21:50:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),2,2021-03-30 08:50:00+00:00,2021-03-30 08:50:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-06 23:00:00+00:00,2021-01-06 23:00:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-07 07:50:00+00:00,2021-01-07 07:50:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-09 18:00:00+00:00,2021-01-09 18:00:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-14 07:50:00+00:00,2021-01-14 07:50:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-14 15:30:00+00:00,2021-01-14 15:30:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-01-27 11:30:00+00:00,2021-01-27 11:30:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-02-01 00:20:00+00:00,2021-02-01 00:20:00+00:00,1,Stop event (environment): Icing (stop),,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-03-06 02:00:00+00:00,2021-03-06 02:00:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),3,2021-03-22 00:30:00+00:00,2021-03-22 00:30:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-02 08:50:00+00:00,2021-01-02 08:50:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-06 22:50:00+00:00,2021-01-06 22:50:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-08 22:10:00+00:00,2021-01-08 22:10:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-14 16:40:00+00:00,2021-01-14 16:40:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-22 10:50:00+00:00,2021-01-22 10:50:00+00:00,1,Stop event: Battery test,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-01-24 16:50:00+00:00,2021-01-24 16:50:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-03-05 19:50:00+00:00,2021-03-05 19:50:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),4,2021-03-21 23:20:00+00:00,2021-03-21 23:20:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-01-05 11:30:00+00:00,2021-01-05 11:30:00+00:00,1,Stop event: Manual stop without login,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-01-07 01:50:00+00:00,2021-01-07 01:50:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-01-09 18:00:00+00:00,2021-01-09 18:00:00+00:00,1,Stop event (environment): Icing (anemometer),,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-01-14 15:00:00+00:00,2021-01-14 15:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-01-19 10:20:00+00:00,2021-01-19 10:20:00+00:00,1,Stop event: Manual stop without login,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-02-01 00:40:00+00:00,2021-02-01 00:40:00+00:00,1,Stop event (environment): Icing (stop),,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-03-05 14:40:00+00:00,2021-03-05 14:40:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),5,2021-03-15 15:50:00+00:00,2021-03-15 15:50:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-01-07 02:20:00+00:00,2021-01-07 02:20:00+00:00,1,Stop event: Hydraulic oil flushing operation,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-01-18 15:00:00+00:00,2021-01-18 15:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-01-20 09:30:00+00:00,2021-01-20 09:30:00+00:00,1,Stop event: Manual stop without login,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-01-20 14:20:00+00:00,2021-01-20 14:20:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-01-21 10:10:00+00:00,2021-01-21 10:10:00+00:00,1,Stop event: Manual stop without login,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-02-02 08:50:00+00:00,2021-02-02 08:50:00+00:00,1,Stop event: Park master stop,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-03-05 14:00:00+00:00,2021-03-05 14:00:00+00:00,1,Stop event: Manual stop - on site,,,,,,0.17
+operator: no event | twin: stopped (event),6,2021-03-22 00:40:00+00:00,2021-03-22 00:40:00+00:00,1,Stop event: Cable autounwind,,,,,,0.17
+operator: no event | twin: stopped (inferred),1,2021-01-01 16:50:00+00:00,2021-01-01 16:50:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),1,2021-01-10 18:50:00+00:00,2021-01-10 18:50:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),1,2021-01-25 14:50:00+00:00,2021-01-25 14:50:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),1,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),1,2021-03-11 06:20:00+00:00,2021-03-11 06:20:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),2,2021-01-10 19:00:00+00:00,2021-01-10 19:00:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),2,2021-02-01 19:10:00+00:00,2021-02-01 19:10:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),2,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),3,2021-01-14 16:00:00+00:00,2021-01-14 16:00:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),3,2021-03-11 03:10:00+00:00,2021-03-11 03:10:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),4,2021-01-01 19:20:00+00:00,2021-01-01 19:20:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),4,2021-01-25 16:10:00+00:00,2021-01-25 16:10:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),4,2021-03-21 23:40:00+00:00,2021-03-21 23:40:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),5,2021-01-01 17:10:00+00:00,2021-01-01 17:10:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),5,2021-02-02 16:30:00+00:00,2021-02-02 16:30:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),5,2021-03-05 15:00:00+00:00,2021-03-05 15:00:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: no event | twin: stopped (inferred),5,2021-03-15 16:20:00+00:00,2021-03-15 16:20:00+00:00,1,no power at # m/s; no event logged,,,,,,0.17
+operator: stopped | twin: fault,1,2021-02-02 16:00:00+00:00,2021-02-02 16:00:00+00:00,1,Stop event: Frequency converter not ready,2021-02-02 08:50:10+00:00,2021-02-02 16:02:05+00:00,Stop,Park master stop,Requested Shutdown,0.17
+operator: stopped | twin: fault,3,2021-02-02 16:00:00+00:00,2021-02-02 16:00:00+00:00,1,Stop event: Frequency converter not ready,2021-02-02 08:50:10+00:00,2021-02-02 16:02:05+00:00,Stop,Park master stop,Requested Shutdown,0.17
+operator: stopped | twin: fault,5,2021-02-02 16:00:00+00:00,2021-02-02 16:00:00+00:00,1,Stop event: Frequency converter not ready,2021-02-02 08:50:10+00:00,2021-02-02 16:02:06+00:00,Stop,Park master stop,Requested Shutdown,0.17
+operator: stopped | twin: fault,6,2021-02-02 16:00:00+00:00,2021-02-02 16:00:00+00:00,1,Stop event: Frequency converter not ready,2021-02-02 08:50:10+00:00,2021-02-02 16:02:30+00:00,Stop,Park master stop,Requested Shutdown,0.17
+operator: stopped | twin: idle,1,2021-01-02 14:10:00+00:00,2021-01-02 14:10:00+00:00,1,"wind # m/s, too low to produce",2021-01-02 14:07:16+00:00,2021-01-02 14:17:17+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,1,2021-01-24 05:50:00+00:00,2021-01-24 05:50:00+00:00,1,"wind # m/s, too low to produce",2021-01-24 05:43:09+00:00,2021-01-24 05:54:56+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: idle,1,2021-01-27 20:10:00+00:00,2021-01-27 20:10:00+00:00,1,"wind # m/s, too low to produce",2021-01-27 19:52:16+00:00,2021-01-27 20:11:36+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: idle,1,2021-02-01 14:40:00+00:00,2021-02-01 14:40:00+00:00,1,"wind # m/s, too low to produce",2021-02-01 14:33:54+00:00,2021-02-01 14:43:55+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,1,2021-03-06 17:50:00+00:00,2021-03-06 17:50:00+00:00,1,"wind # m/s, too low to produce",2021-03-06 17:46:35+00:00,2021-03-06 17:54:23+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: idle,1,2021-03-07 13:20:00+00:00,2021-03-07 13:20:00+00:00,1,"wind # m/s, too low to produce",2021-03-07 08:59:41+00:00,2021-03-07 13:26:52+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: idle,2,2021-01-14 16:30:00+00:00,2021-01-14 16:30:00+00:00,1,"wind # m/s, too low to produce",2021-01-14 16:08:37+00:00,2021-01-14 16:35:43+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: idle,2,2021-01-27 16:10:00+00:00,2021-01-27 16:10:00+00:00,1,"wind # m/s, too low to produce",2021-01-27 16:00:15+00:00,2021-01-27 16:10:16+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,2,2021-03-05 22:40:00+00:00,2021-03-05 22:40:00+00:00,1,"wind # m/s, too low to produce",2021-03-05 22:37:33+00:00,2021-03-05 22:47:34+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,2,2021-03-08 13:40:00+00:00,2021-03-08 13:40:00+00:00,1,"wind # m/s, too low to produce",2021-03-08 13:14:54+00:00,2021-03-08 13:41:12+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: idle,2,2021-03-09 11:00:00+00:00,2021-03-09 11:00:00+00:00,1,"wind # m/s, too low to produce",2021-03-09 08:29:22+00:00,2021-03-09 11:06:42+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: idle,2,2021-03-21 22:00:00+00:00,2021-03-21 22:00:00+00:00,1,"wind # m/s, too low to produce",2021-03-21 21:53:57+00:00,2021-03-21 22:06:02+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: idle,3,2021-01-06 23:10:00+00:00,2021-01-06 23:10:00+00:00,1,"wind # m/s, too low to produce",2021-01-06 23:04:02+00:00,2021-01-06 23:14:03+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,3,2021-01-10 19:30:00+00:00,2021-01-10 19:30:00+00:00,1,"wind # m/s, too low to produce",2021-01-09 18:05:12+00:00,2021-01-10 19:37:58+00:00,Stop,Icing (anemometer),Out of Environmental Specification,0.17
+operator: stopped | twin: idle,3,2021-01-27 11:40:00+00:00,2021-01-27 11:40:00+00:00,1,"wind # m/s, too low to produce",2021-01-27 11:36:00+00:00,2021-01-27 11:48:31+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: idle,3,2021-03-06 02:10:00+00:00,2021-03-06 02:10:00+00:00,1,"wind # m/s, too low to produce",2021-03-06 02:00:21+00:00,2021-03-06 02:10:22+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,3,2021-03-22 00:50:00+00:00,2021-03-22 00:50:00+00:00,1,"wind # m/s, too low to produce",2021-03-22 00:35:52+00:00,2021-03-22 00:58:37+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: idle,4,2021-01-06 23:00:00+00:00,2021-01-06 23:00:00+00:00,1,"wind # m/s, too low to produce",2021-01-06 22:56:53+00:00,2021-01-06 23:06:53+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,5,2021-02-02 01:00:00+00:00,2021-02-02 01:00:00+00:00,1,"wind # m/s, too low to produce",2021-02-01 00:40:24+00:00,2021-02-02 01:08:10+00:00,Stop,Icing (stop),Out of Environmental Specification,0.17
+operator: stopped | twin: idle,6,2021-01-07 02:30:00+00:00,2021-01-07 02:30:00+00:00,1,"wind # m/s, too low to produce",2021-01-07 02:23:22+00:00,2021-01-07 02:33:23+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: idle,6,2021-03-22 00:50:00+00:00,2021-03-22 00:50:00+00:00,1,"wind # m/s, too low to produce",2021-03-22 00:42:20+00:00,2021-03-22 00:56:47+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: producing,1,2021-02-05 08:30:00+00:00,2021-02-05 08:30:00+00:00,1,,2021-02-05 08:17:16+00:00,2021-02-05 08:30:21+00:00,Stop,Cable autounwind,Technical Standby,0.17
+operator: stopped | twin: producing,1,2021-02-10 06:00:00+00:00,2021-02-10 06:00:00+00:00,1,,2021-02-10 06:00:00+00:00,2021-02-10 06:02:19+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,1,2021-03-05 18:20:00+00:00,2021-03-05 18:20:00+00:00,1,,2021-03-05 17:33:19+00:00,2021-03-05 18:23:25+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,1,2021-03-15 06:00:00+00:00,2021-03-15 06:00:00+00:00,1,,2021-03-15 06:00:00+00:00,2021-03-15 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,1,2021-03-22 06:00:00+00:00,2021-03-22 06:00:00+00:00,1,,2021-03-22 06:00:00+00:00,2021-03-22 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,2,2021-01-01 16:50:00+00:00,2021-01-01 16:50:00+00:00,1,,2020-12-31 06:14:21+00:00,2021-01-01 16:53:11+00:00,Stop,Icing (anemometer),Out of Environmental Specification,0.17
+operator: stopped | twin: producing,2,2021-01-02 06:00:00+00:00,2021-01-02 06:00:00+00:00,1,,2021-01-02 06:00:00+00:00,2021-01-02 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,2,2021-01-29 10:10:00+00:00,2021-01-29 10:10:00+00:00,1,,2021-01-29 10:09:34+00:00,2021-01-29 10:11:52+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,2,2021-02-10 06:20:00+00:00,2021-02-10 06:20:00+00:00,1,,2021-02-10 06:18:24+00:00,2021-02-10 06:20:43+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,2,2021-03-07 18:10:00+00:00,2021-03-07 18:10:00+00:00,1,,2021-03-07 18:03:35+00:00,2021-03-07 18:12:09+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,2,2021-03-08 19:00:00+00:00,2021-03-08 19:00:00+00:00,1,,2021-03-08 18:55:46+00:00,2021-03-08 19:06:38+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,2,2021-03-30 09:00:00+00:00,2021-03-30 09:00:00+00:00,1,,2021-03-30 08:58:24+00:00,2021-03-30 09:00:42+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,3,2021-01-07 08:00:00+00:00,2021-01-07 08:00:00+00:00,1,,2021-01-07 07:59:02+00:00,2021-01-07 08:01:20+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,3,2021-01-14 08:00:00+00:00,2021-01-14 08:00:00+00:00,1,,2021-01-14 07:58:51+00:00,2021-01-14 08:01:09+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,3,2021-02-01 21:40:00+00:00,2021-02-01 21:40:00+00:00,1,,2021-02-01 00:29:57+00:00,2021-02-01 21:43:04+00:00,Stop,Icing (stop),Out of Environmental Specification,0.17
+operator: stopped | twin: producing,3,2021-02-25 06:00:00+00:00,2021-02-25 06:00:00+00:00,1,,2021-02-25 06:00:00+00:00,2021-02-25 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,3,2021-03-04 06:00:00+00:00,2021-03-04 06:00:00+00:00,1,,2021-03-04 06:00:00+00:00,2021-03-04 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,4,2021-01-02 09:00:00+00:00,2021-01-02 09:00:00+00:00,1,,2021-01-02 08:58:25+00:00,2021-01-02 09:00:44+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,4,2021-01-10 20:10:00+00:00,2021-01-10 20:10:00+00:00,1,,2021-01-08 22:18:52+00:00,2021-01-10 20:14:21+00:00,Stop,Icing (anemometer),Out of Environmental Specification,0.17
+operator: stopped | twin: producing,4,2021-01-12 06:00:00+00:00,2021-01-12 06:00:00+00:00,1,,2021-01-12 06:00:00+00:00,2021-01-12 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,4,2021-01-14 17:10:00+00:00,2021-01-14 17:10:00+00:00,1,,2021-01-14 16:49:11+00:00,2021-01-14 17:10:20+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,4,2021-01-22 11:00:00+00:00,2021-01-22 11:00:00+00:00,1,,2021-01-22 10:59:06+00:00,2021-01-22 11:01:24+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,4,2021-02-10 06:00:00+00:00,2021-02-10 06:00:00+00:00,1,,2021-02-10 06:00:00+00:00,2021-02-10 06:02:19+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,4,2021-03-05 20:00:00+00:00,2021-03-05 20:00:00+00:00,1,,2021-03-05 19:52:11+00:00,2021-03-05 20:02:12+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-01-02 06:00:00+00:00,2021-01-02 06:00:00+00:00,1,,2021-01-02 06:00:00+00:00,2021-01-02 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-01-05 14:30:00+00:00,2021-01-05 14:30:00+00:00,1,,2021-01-05 11:32:31+00:00,2021-01-05 14:30:20+00:00,Stop,Manual stop without login,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,5,2021-01-07 02:00:00+00:00,2021-01-07 02:00:00+00:00,1,,2021-01-07 01:50:39+00:00,2021-01-07 02:00:40+00:00,Stop,Hydraulic oil flushing operation,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-01-10 19:30:00+00:00,2021-01-10 19:30:00+00:00,1,,2021-01-09 18:02:25+00:00,2021-01-10 19:32:23+00:00,Stop,Icing (anemometer),Out of Environmental Specification,0.17
+operator: stopped | twin: producing,5,2021-01-13 06:00:00+00:00,2021-01-13 06:00:00+00:00,1,,2021-01-13 06:00:00+00:00,2021-01-13 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-01-14 15:20:00+00:00,2021-01-14 15:20:00+00:00,1,,2021-01-14 15:05:07+00:00,2021-01-14 15:24:35+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,5,2021-01-19 14:20:00+00:00,2021-01-19 14:20:00+00:00,1,,2021-01-19 14:17:50+00:00,2021-01-19 14:25:18+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,5,2021-02-10 06:00:00+00:00,2021-02-10 06:00:00+00:00,1,,2021-02-10 06:00:00+00:00,2021-02-10 06:02:19+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-02-25 06:00:00+00:00,2021-02-25 06:00:00+00:00,1,,2021-02-25 06:00:00+00:00,2021-02-25 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-03-04 06:00:00+00:00,2021-03-04 06:00:00+00:00,1,,2021-03-04 06:00:00+00:00,2021-03-04 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-03-23 06:00:00+00:00,2021-03-23 06:00:00+00:00,1,,2021-03-23 06:00:00+00:00,2021-03-23 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,5,2021-03-30 06:00:00+00:00,2021-03-30 06:00:00+00:00,1,,2021-03-30 06:00:00+00:00,2021-03-30 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,6,2021-01-18 15:40:00+00:00,2021-01-18 15:40:00+00:00,1,,2021-01-18 15:00:26+00:00,2021-01-18 15:43:04+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,6,2021-01-20 14:30:00+00:00,2021-01-20 14:30:00+00:00,1,,2021-01-20 14:21:12+00:00,2021-01-20 14:32:14+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,6,2021-01-21 14:40:00+00:00,2021-01-21 14:40:00+00:00,1,,2021-01-21 14:14:52+00:00,2021-01-21 14:43:04+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17
+operator: stopped | twin: producing,6,2021-01-28 06:00:00+00:00,2021-01-28 06:00:00+00:00,1,,2021-01-28 06:00:00+00:00,2021-01-28 06:02:18+00:00,Stop,Battery test,Technical Standby,0.17
+operator: stopped | twin: producing,6,2021-03-05 14:10:00+00:00,2021-03-05 14:10:00+00:00,1,,2021-03-05 14:02:21+00:00,2021-03-05 14:13:38+00:00,Stop,Manual stop - on site,Scheduled Maintenance,0.17

@@ -1,0 +1,25 @@
+message,events,matched,matched_pct
+High yaw motor current,57,0,0.0
+Timeout brake closed,17,2,11.8
+Brake accumulator defect,12,1,8.3
+Battery charge cycle axis 1 error,11,3,27.3
+Battery charge cycle axis 2 error,11,3,27.3
+Battery charge cycle axis 3 error,11,3,27.3
+Breakdown obstacle light,10,0,0.0
+Easy yaw,10,0,0.0
+Drivetrain oscillations,10,0,0.0
+Overload generator heating,5,2,40.0
+Heating/fan top box faulty,4,3,75.0
+Overload generator fan 1,4,0,0.0
+Max. acceleration,3,0,0.0
+Icing (dev. electr. power),3,0,0.0
+Brake pads worn,2,0,0.0
+Converter torque <> setpoint,2,0,0.0
+Overload generator fan 2,2,0,0.0
+Limit switch error 95° axis 2,2,1,50.0
+High temp. gear bearing 1,2,0,0.0
+Limit switch error 95° axis 3,2,1,50.0
+Pitch measuring system 1><2,2,2,100.0
+Comm. failure FPM,1,0,0.0
+Limit switch error 95° axis 1,1,1,100.0
+Lightning protection defect,1,0,0.0

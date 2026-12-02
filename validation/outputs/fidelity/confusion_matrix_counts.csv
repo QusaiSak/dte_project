@@ -1,0 +1,5 @@
+expected,fault,stopped (event),stopped (inferred),curtailed,no data,idle,producing
+fault,1069,3,5,0,0,0,7
+stopped,4,6092,21,0,0,21,41
+no data,0,0,0,0,20,0,28
+no event,11,64,17,0,0,6298,64059
