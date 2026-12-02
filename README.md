@@ -1,43 +1,85 @@
 # Kelmarsh Wind Farm Digital Twin
 
-Replays historical SCADA data from the Kelmarsh wind farm as if it were live. Currently built: preprocessing, the replayer, the Mosquitto broker, the twin with its representation model, the component health models, InfluxDB and a web dashboard with a farm map.
+Replays historical SCADA data from the Kelmarsh wind farm as if it were live, keeps a model of every turbine's state, checks the gearbox and bearings with machine learning, and shows it all on a live dashboard.
 
-## Setup
-
-```bash
-./download_kelmarsh.sh                  # raw CSVs into kelmarsh/
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python -m preprocessing.run   # clean Parquet into data/processed/
-.venv/bin/python -m ml.train            # models into data/models/
-.venv/bin/python -m twin.learn          # power curve and limits into data/models/twin.json
+```
+CSV → preprocessing → replayer → MQTT (Mosquitto) → twin (state + ML) → InfluxDB → dashboard
 ```
 
-## Run the replay
+Data: [Kelmarsh wind farm data v0.1.0](https://doi.org/10.5281/zenodo.8252025) (CC BY 4.0, Cubico Sustainable Investments). Trained on 2016-05-03 → 2020-12-31, replayed on 2021–2022; nothing is fitted on the replay period.
+
+| At a glance | |
+|---|---|
+| Turbines | 6 × Senvion MM92 (2.05 MW) |
+| Streams | 54 periodic (9 signals × 6 turbines, every 10 min) + 6 event streams |
+| Data | 2.2 M ten-minute rows, 18.8 M readings, 384 k status events (2016–2022) |
+| ML | 18 normal-behaviour models (3 components × 6 turbines), MAE 0.9–2.1 °C on 2021–2022 |
+| Fidelity | Twin state agrees with the operator's status log on 97.4 % of 630,720 steps |
+
+## Quick start: one command
+
+Needs Docker with Compose (on macOS start it first, for example `colima start`) and about 10 GB of free disk (6.3 GB raw data).
 
 ```bash
+git clone <this repo> && cd dte_project
 docker compose up --build
 ```
+
+Open <http://localhost:8000>.
+
+The first run starts the one-off `setup` service, which builds what the twin needs and then exits; the other services wait for it:
+
+1. downloads the data from Zenodo into `kelmarsh/` with `download_kelmarsh.sh` (MD5-checked, resumable),
+2. cleans it into Parquet in `data/processed/` (`preprocessing.run`),
+3. trains the 18 models into `data/models/` (`ml.train`),
+4. learns the power curve and limits into `data/models/twin.json` (`twin.learn`).
+
+Apart from the download (about 2.3 GB of zips, 6.3 GB unzipped), steps 2–4 take about a minute. Each step is skipped when its output already exists, so later runs start in seconds. To rebuild a step, delete its output folder. If the download is interrupted, run the command again.
+
+A demo window with real alarms (WT6 gearbox and WT5 generator bearing on 19 December 2022), about 4 minutes:
+
+```bash
+docker compose down -v
+REPLAY_START=2022-12-18T12:00 REPLAY_END=2022-12-21 REPLAY_SPEED=1200 docker compose up --build -d
+```
+
+### Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `REPLAY_START` | `2021-01-01` | First data time (UTC) |
 | `REPLAY_END` | `2023-01-01` | End of the data, exclusive (UTC) |
 | `REPLAY_SPEED` | `600` | Data seconds per wall-clock second; 600 is one 10-minute step per second |
+| `INITIAL_STATE` | `warm` | `warm` reads the 12 h before `REPLAY_START`, `empty` starts without state |
 
-A reading with timestamp T is published at wall-clock `t0 + (T − T0) / speed`, with T0 = `REPLAY_START`. At the default speed the full two years take about 29 hours, so choose a shorter window for a demo:
-
-```bash
-REPLAY_START=2021-08-12T12:00 REPLAY_END=2021-08-20 REPLAY_SPEED=1200 docker compose up --build -d
-```
-
-On macOS, start Docker first (for example `colima start`).
+A reading with timestamp T is published at wall-clock `t0 + (T − T0) / speed`, with T0 = `REPLAY_START`. At the default speed the full two years take about 29 hours, so choose a shorter window for a demo.
 
 To replay again, start from an empty database, because the dashboard follows the newest timestamp stored:
 
 ```bash
 docker compose down -v
 ```
+
+## Reproduce step by step (without Docker)
+
+The same pipeline as `setup`, plus the offline evaluation behind every number in this README. Needs Python 3.14, as in the Docker images.
+
+```bash
+./download_kelmarsh.sh                            # raw CSVs into kelmarsh/ (about 6 GB unzipped)
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt matplotlib
+.venv/bin/python -m preprocessing.run             # clean Parquet + quality_report.json into data/processed/
+.venv/bin/python -m ml.tune                       # alarm settings chosen on 2019–2020 (about 5 min)
+.venv/bin/python -m ml.train                      # 18 models into data/models/
+.venv/bin/python -m twin.learn                    # power curve and limits into data/models/twin.json
+.venv/bin/python -m ml.evaluate --inject          # alarms and fault injection on 2021–2022
+.venv/bin/python -m ml.fidelity                   # alarm episodes vs the status log
+.venv/bin/python -m twin.offline                  # the twin over 2021–2022 without MQTT (about 16–26 min)
+.venv/bin/python validation/fidelity.py           # states and alerts vs the status log
+.venv/bin/python validation/drift.py              # residual drift and KS test of the inputs
+```
+
+`ml.tune` only reports; the chosen settings are fixed in `ml/model.py`, so `ml.train` gives the same models without it. Each step is described in its section below; the validation results are written to `validation/outputs/`.
 
 ## Dashboard
 
@@ -57,7 +99,7 @@ The page has a dark control-room look with a sidebar: the live-replay status, th
 | Farm page: turbines | Six tiles with the status only: state, what it is doing, gearbox, gearbox bearing and generator bearing as Normal / Getting warm / Too hot / not checked |
 | Farm page: history | Toggle between the operating state of every turbine over time and the part health from the machine-learning check |
 | Farm page: farm output and figures | Farm power against what is normal for the wind; a sortable table per turbine (power now, energy, availability, stops, mean wind, part health) |
-| Turbine panel (click a turbine anywhere) | Slides in from the right. Live readings of all 8 sensors plus energy; the machine-learning check with the gap in °C, the prediction, its normal range and the inputs the model uses; power curve; state history; recent events |
+| Turbine panel (click a turbine anywhere) | Slides in from the right. Live readings of all 9 sensors plus energy; the machine-learning check with the gap in °C, the prediction, its normal range and the inputs the model uses; power curve; state history; recent events |
 | Alerts page | What needs attention now, and the full log (operator events, twin warnings, state changes) with filters, for the fidelity check |
 | Glossary page | Every state, part and term in plain words |
 
@@ -255,13 +297,7 @@ Result on 2021–2022: the inputs drift on all six turbines in the same quarters
 
 **Handling drift:** the twin monitors it live (`trend_7d`, `trend_30d`, *degrading*, *unusual conditions*). Retrain after confirmed maintenance, on data from after it; a scheduled (e.g. yearly) retraining on the full history only where the drift is explained by the conditions. Never retrain automatically on recent data, which would hide a degrading component (see Retraining).
 
-## Test it
-
-Unit tests:
-
-```bash
-.venv/bin/python -m pytest tests -q
-```
+## Check the streams
 
 Watch the live messages. Start the broker, subscribe in one terminal, and start the replayer in a second one:
 
@@ -313,3 +349,12 @@ A status message. Each event sends `"value": "start"` at its start and `"value":
 - Missing readings are not published, so a gap means no message.
 - By default `Stop`, `Warning`, `Curtailment` and `Communication` events are published. `Informational` is about 97% of all events; add it with `--statuses` when running `python -m replayer.run` directly.
 - An event already running at `REPLAY_START` only sends its end message.
+
+## Use of AI
+
+We used an AI assistant (Claude) as a tool, not as an author of results:
+- **Research:** reading up on SCADA-based condition monitoring, normal-behaviour models, the IEC method of bins and digital twin architectures, and checking the dataset's documentation.
+- **Debugging:** finding the causes of errors in the replayer timing, the InfluxDB queries, Docker Compose and the dashboard charts.
+- **Code and text review:** suggestions for refactoring, plotting and wording of this README.
+
+Every design choice, threshold and result was checked by us against the data; all numbers here come from the scripts in this repository.
