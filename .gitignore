@@ -7,3 +7,6 @@ screenshots/
 Kelmarsh_Digital_Twin.*
 PROJECT_EXPLAINED.md
 kelmarsh-twin-explainer.mp4
+dist/
+report/
+release/
